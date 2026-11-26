@@ -6,7 +6,7 @@ import io.github.shijianjs.ktjs.demo.i18n.Lang
 import io.github.shijianjs.ktjs.demo.i18n.Langs
 import io.github.shijianjs.ktjs.demo.i18n.Translations
 import io.github.shijianjs.ktjs.demo.i18n.texts
-import io.github.shijianjs.ktjs.demo.page.Blocks.row
+import io.github.shijianjs.ktjs.demo.page.Row
 import io.github.shijianjs.ktjs.demo.page.SectionBlock
 import io.github.shijianjs.ktjs.demo.style.Palette
 import io.github.shijianjs.ktjs.dom.element.inlineStyle
@@ -122,8 +122,8 @@ internal class PlaygroundPage : DemoPage() {
         texts.bind(section.hint, { it.editorHint })
         val themeLabel = texts.bind(HtmlTagName.label(), { it.themeLabel + ":" })
         section.body.append(
-            row(*presetButtons.toTypedArray()),
-            row(themeLabel, themeSelect, renderButton),
+            Row.NAME { add(*presetButtons.toTypedArray()) },
+            Row.NAME { add(themeLabel, themeSelect, renderButton) },
             editor,
             status,
             canvas,
