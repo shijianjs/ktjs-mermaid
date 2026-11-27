@@ -2,9 +2,12 @@ package demo.page.playground
 
 import io.github.shijianjs.ktjs.dom.element.invoke
 import io.github.shijianjs.ktjs.dom.element.unaryPlus
+import io.github.shijianjs.ktjs.dom.i18n.Lang
+import io.github.shijianjs.ktjs.dom.i18n.Localized
 
 /** Every string this page shows, in one language. */
 internal class PlaygroundTexts(
+    override val i18nLang: Lang,
     val title: String,
     val summary: String,
     val editorHeading: String,
@@ -18,4 +21,4 @@ internal class PlaygroundTexts(
     val unknownDiagram: String,
     val renderFailed: String,
     val renderedPrefix: String,
-)
+) : Localized

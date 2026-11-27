@@ -1,21 +1,19 @@
 package demo.page.playground
 
 import io.github.shijianjs.ktjs.demo.page.DemoPage
-import io.github.shijianjs.ktjs.demo.i18n.Binder
-import io.github.shijianjs.ktjs.demo.i18n.Lang
-import io.github.shijianjs.ktjs.demo.i18n.Langs
-import io.github.shijianjs.ktjs.demo.i18n.Translations
-import io.github.shijianjs.ktjs.demo.i18n.texts
 import io.github.shijianjs.ktjs.demo.page.Row
 import io.github.shijianjs.ktjs.demo.page.SectionBlock
 import io.github.shijianjs.ktjs.demo.style.Palette
 import io.github.shijianjs.ktjs.dom.element.inlineStyle
 import io.github.shijianjs.ktjs.dom.element.invoke
 import io.github.shijianjs.ktjs.dom.element.unaryPlus
-import io.github.shijianjs.ktjs.mermaid.mermaid
-import io.github.shijianjs.ktjs.mermaid.parseOrNull
+import io.github.shijianjs.ktjs.dom.i18n.Langs
+import io.github.shijianjs.ktjs.dom.i18n.Translations
+import io.github.shijianjs.ktjs.dom.i18n.invoke
 import io.github.shijianjs.ktjs.mermaid.config.MermaidConfig
 import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigTheme
+import io.github.shijianjs.ktjs.mermaid.mermaid
+import io.github.shijianjs.ktjs.mermaid.parseOrNull
 import io.github.shijianjs.ktjs.vaadin.button.ButtonElement
 import io.github.shijianjs.ktjs.vaadin.button.createButton
 import js.objects.unsafeJso
@@ -32,9 +30,9 @@ import web.dom.clickEvent
 import web.dom.document
 import web.events.EventHandler
 import web.events.addHandler
+import web.html.HTMLElement
 import web.html.HTMLSelectElement
 import web.html.HTMLTextAreaElement
-import web.html.HTMLElement
 import web.html.HtmlSource
 import web.html.HtmlTagName
 
@@ -46,11 +44,7 @@ import web.html.HtmlTagName
  */
 internal class PlaygroundPage : DemoPage() {
 
-    private val texts = Binder(playgroundTexts)
-
     /** The strings the status line reads; kept in step with the language switch. */
-    private var current: PlaygroundTexts = playgroundEnglish
-
     private var renders = 0
 
     /**
@@ -105,7 +99,7 @@ internal class PlaygroundPage : DemoPage() {
 
     private val presetButtons: List<ButtonElement> = PRESET_SOURCES.mapIndexed { index, source ->
         createButton().also { button ->
-            texts.bind(button, { it.presetLabels.getOrNull(index).orEmpty() })
+            playgroundTexts.bind(button) { textContent = it.presetLabels.getOrNull(index).orEmpty() }
             button.clickEvent.addHandler {
                 editor.value = source
                 renderNow()
@@ -114,13 +108,13 @@ internal class PlaygroundPage : DemoPage() {
     }
 
     init {
-        texts.bind(renderButton, { it.render })
-        status.textContent = current.idle
+        playgroundTexts.bind(renderButton) { textContent = it.render }
+        status.textContent = playgroundTexts.current.idle
 
         val section = SectionBlock.NAME { show() }
-        texts.bind(section.heading, { it.editorHeading })
-        texts.bind(section.hint, { it.editorHint })
-        val themeLabel = texts.bind(HtmlTagName.label(), { it.themeLabel + ":" })
+        playgroundTexts.bind(section.heading) { textContent = it.editorHeading }
+        playgroundTexts.bind(section.hint) { textContent = it.editorHint }
+        val themeLabel = playgroundTexts.bind(HtmlTagName.label()) { textContent = it.themeLabel + ":" }
         section.body.append(
             Row.NAME { add(*presetButtons.toTypedArray()) },
             Row.NAME { add(themeLabel, themeSelect, renderButton) },
@@ -144,6 +138,11 @@ internal class PlaygroundPage : DemoPage() {
         // `mermaid.render` measures through the element, so the first render waits until the router
         // has mounted the page: the initialiser runs before the node is in the document.
         renderOnceMounted()
+        playgroundTexts {
+            val copy = it
+            setTitle(copy.title)
+            setSummary(copy.summary)
+        }
     }
 
     /** Renders the initial diagram as soon as the canvas is in the document. */
@@ -157,23 +156,23 @@ internal class PlaygroundPage : DemoPage() {
 
     /** Renders the editor's text into [canvas]; ids are unique per call, mermaid keys the svg by them. */
     private fun renderNow() {
-        status.textContent = current.parsing
+        status.textContent = playgroundTexts.current.parsing
         val text = editor.value
         mermaid.parseOrNull(text, unsafeJso { suppressErrors = true }).then(
             { parsed ->
                 if (parsed == null) {
-                    status.textContent = current.syntaxError
+                    status.textContent = playgroundTexts.current.syntaxError
                 } else {
                     renders += 1
                     mermaid.render("ktjs-mermaid-demo-$renders", text, staging).then(
                         { result ->
                             canvas.innerHTML = HtmlSource(result.svg)
                             result.bindFunctions?.invoke(canvas)
-                            status.textContent = current.renderedPrefix + result.diagramType
+                            status.textContent = playgroundTexts.current.renderedPrefix + result.diagramType
                             Unit
                         },
                         {
-                            status.textContent = current.renderFailed
+                            status.textContent = playgroundTexts.current.renderFailed
                             Unit
                         },
                     )
@@ -181,7 +180,7 @@ internal class PlaygroundPage : DemoPage() {
                 Unit
             },
             {
-                status.textContent = current.unknownDiagram
+                status.textContent = playgroundTexts.current.unknownDiagram
                 Unit
             },
         )
@@ -194,13 +193,6 @@ internal class PlaygroundPage : DemoPage() {
                 this.theme = MermaidConfigTheme(theme)
             },
         )
-    }
-
-    override fun applyTranslation(lang: Lang) {
-        current = playgroundTexts[lang]
-        setTitle(current.title)
-        setSummary(current.summary)
-        texts.apply(lang)
     }
 
     companion object : PlaygroundPageDefaultReference() {
@@ -262,6 +254,7 @@ internal class PlaygroundPage : DemoPage() {
         /** The themes the selector offers; `mermaid` validates the value itself. */
         private val THEMES: List<String> = listOf("default", "dark", "forest", "neutral", "base", "neo")
         private val playgroundEnglish: PlaygroundTexts = PlaygroundTexts(
+            i18nLang = Langs.EN,
             title = "Playground",
             summary = "One editor and one canvas: a preset fills the source, Render hands it to mermaid and " +
                 "the result lands on the canvas — the same three steps a consumer performs.",
@@ -279,6 +272,7 @@ internal class PlaygroundPage : DemoPage() {
             renderedPrefix = "Rendered: ",
         )
         private val playgroundChinese: PlaygroundTexts = PlaygroundTexts(
+            i18nLang = Langs.ZH_HANS,
             title = "演练场",
             summary = "一个编辑器加一块画布：预设填入图源，点「渲染」交给 mermaid，结果画在画布上——" +
                 "就是消费方的三步。",
@@ -294,9 +288,6 @@ internal class PlaygroundPage : DemoPage() {
             renderFailed = "渲染失败，见控制台",
             renderedPrefix = "已渲染：",
         )
-        private val playgroundTexts: Translations<PlaygroundTexts> = texts(
-            Langs.EN to playgroundEnglish,
-            Langs.ZH_HANS to playgroundChinese,
-        )
+        private val playgroundTexts: Translations<PlaygroundTexts> = Translations(playgroundEnglish, playgroundChinese)
     }
 }

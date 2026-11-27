@@ -1,9 +1,9 @@
 package demo
 
-import io.github.shijianjs.ktjs.demo.i18n.LanguageState
 import io.github.shijianjs.ktjs.demo.layout.DemoLayout
 import io.github.shijianjs.ktjs.demo.layout.LayoutConfig
 import io.github.shijianjs.ktjs.demo.style.Theme
+import io.github.shijianjs.ktjs.dom.i18n.LanguageState
 import web.dom.ElementId
 import web.dom.document
 
