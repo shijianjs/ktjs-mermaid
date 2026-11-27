@@ -62,7 +62,7 @@ internal class PlaygroundPage : DemoPage() {
     }
 
     private val canvas: HTMLElement = HtmlTagName.div {
-        setAttribute("data-canvas", "")
+        dataset["canvas"] = ""
         inlineStyle.apply {
             minHeight = 220.px
             padding = Padding(16.px, 16.px)
@@ -73,10 +73,10 @@ internal class PlaygroundPage : DemoPage() {
     }
 
     /** The status line, marked for the end-to-end suite: its text is the renderer's state. */
-    private val status: HTMLElement = HtmlTagName.p { setAttribute("data-status", "") }
+    private val status: HTMLElement = HtmlTagName.p { dataset["status"] = "" }
 
     private val editor: HTMLTextAreaElement = HtmlTagName.textarea {
-        setAttribute("data-editor", "")
+        dataset["editor"] = ""
         value = PRESET_SOURCES.first()
         inlineStyle.apply {
             width = 100.pct
