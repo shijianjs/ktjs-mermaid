@@ -4,6 +4,8 @@ import io.github.shijianjs.ktjs.demo.page.DemoPage
 import io.github.shijianjs.ktjs.demo.page.Row
 import io.github.shijianjs.ktjs.demo.page.SectionBlock
 import io.github.shijianjs.ktjs.demo.style.Palette
+import io.github.shijianjs.ktjs.demo.marker.dataCanvasAttr
+import io.github.shijianjs.ktjs.demo.marker.dataStatusAttr
 import io.github.shijianjs.ktjs.dom.element.inlineStyle
 import io.github.shijianjs.ktjs.dom.element.invoke
 import io.github.shijianjs.ktjs.dom.element.unaryPlus
@@ -35,6 +37,7 @@ import web.html.HTMLSelectElement
 import web.html.HTMLTextAreaElement
 import web.html.HtmlSource
 import web.html.HtmlTagName
+import demo.dataEditorAttr
 
 /**
  * The playground: an editor, a preset row, a theme selector and a canvas.
@@ -62,7 +65,7 @@ internal class PlaygroundPage : DemoPage() {
     }
 
     private val canvas: HTMLElement = HtmlTagName.div {
-        dataset["canvas"] = ""
+        dataCanvasAttr.value = true
         inlineStyle.apply {
             minHeight = 220.px
             padding = Padding(16.px, 16.px)
@@ -73,10 +76,10 @@ internal class PlaygroundPage : DemoPage() {
     }
 
     /** The status line, marked for the end-to-end suite: its text is the renderer's state. */
-    private val status: HTMLElement = HtmlTagName.p { dataset["status"] = "" }
+    private val status: HTMLElement = HtmlTagName.p { dataStatusAttr.value = true }
 
     private val editor: HTMLTextAreaElement = HtmlTagName.textarea {
-        dataset["editor"] = ""
+        dataEditorAttr.value = true
         value = PRESET_SOURCES.first()
         inlineStyle.apply {
             width = 100.pct
