@@ -14,8 +14,8 @@ import io.github.shijianjs.ktjs.mermaid.config.MermaidConfig
 import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigTheme
 import io.github.shijianjs.ktjs.mermaid.mermaid
 import io.github.shijianjs.ktjs.mermaid.parseOrNull
+import io.github.shijianjs.ktjs.vaadin.VaadinTagName
 import io.github.shijianjs.ktjs.vaadin.button.ButtonElement
-import io.github.shijianjs.ktjs.vaadin.button.createButton
 import js.objects.unsafeJso
 import web.animations.requestAnimationFrame
 import web.cssom.Border
@@ -95,10 +95,10 @@ internal class PlaygroundPage : DemoPage() {
         }
     }
 
-    private val renderButton: ButtonElement = createButton()
+    private val renderButton: ButtonElement = VaadinTagName.button()
 
     private val presetButtons: List<ButtonElement> = PRESET_SOURCES.mapIndexed { index, source ->
-        createButton().also { button ->
+        VaadinTagName.button().also { button ->
             playgroundTexts.bind(button) { textContent = it.presetLabels.getOrNull(index).orEmpty() }
             button.clickEvent.addHandler {
                 editor.value = source
