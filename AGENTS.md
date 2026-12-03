@@ -323,7 +323,7 @@ ORG_GRADLE_PROJECT_signingInMemoryKeyPassword=... \
   版本与三个链接、logo）。菜单在 `demo/SiteMenu.kt`（`Group` + `Entry`），外壳文案在 `demo/SiteTexts.kt`
   （每语言一个 `SiteTexts`），页面在 `demo/page/<分组>/`，每页一个 `Translations` + `Binder`：切语言只重写
   文本，不重建节点。
-- **demo 的 JS 编译目标必须是 ES2015**：外壳是自定义元素，ES5 下 Kotlin 生成
+- **demo 的 JS 编译目标必须是 ES2020**：外壳是自定义元素，ES5 下 Kotlin 生成
   `function X() { HTMLElement.call(this) }`，而 DOM 构造函数只能 `new`，标签永远不升级——页面白屏，
   console 里是 `Failed to construct 'HTMLElement'`。
 - **`mermaid.render` 的 container 必须在 light DOM**：它用 `document.getElementById` 找自己临时插进去的

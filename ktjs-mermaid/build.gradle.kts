@@ -22,7 +22,7 @@ kotlin {
         useEsModules()
 
         compilerOptions {
-            target = "es2015"
+            target = "es2020"
         }
 
         // mermaid renders into the document and needs a DOM, so the tests run in Chromium
@@ -53,7 +53,7 @@ kotlin {
 
     sourceSets {
         jsMain.dependencies {
-            implementation(npm("mermaid", upstreamVersion))
+            npm("mermaid", upstreamVersion)
 
             // The public surface exposes kotlin-browser types (`HTMLElement`, `Element`), so this is
             // `api`: a consumer compiles against them through this module. `kotlin-js` is where
