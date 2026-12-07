@@ -1,6 +1,6 @@
 # ktjs-mermaid
 
-<p align="center"><img src="docs/src/jsMain/resources/static/img/ktjs-mermaid-logo.png" width="120" alt="ktjs-mermaid"></p>
+<p align="center"><img src="docs/src/jsMain/resources/static/img/ktjs-mermaid-logo.svg" width="120" alt="ktjs-mermaid"></p>
 
 A Kotlin/JS wrapper for [`mermaid`](https://www.npmjs.com/package/mermaid) 12.3.0: the whole public
 API of the npm package as compiler-checked `external` declarations, plus a demo page, a documentation

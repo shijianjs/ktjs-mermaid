@@ -1,6 +1,6 @@
 # ktjs-mermaid
 
-<p align="center"><img src="docs/src/jsMain/resources/static/img/ktjs-mermaid-logo.png" width="120" alt="ktjs-mermaid"></p>
+<p align="center"><img src="docs/src/jsMain/resources/static/img/ktjs-mermaid-logo.svg" width="120" alt="ktjs-mermaid"></p>
 
 [`mermaid`](https://www.npmjs.com/package/mermaid) 12.3.0 的 Kotlin/JS wrapper：把 npm 包的公开 API
 全部写成编译器可检查的 `external` 声明，另外还有演示页、用

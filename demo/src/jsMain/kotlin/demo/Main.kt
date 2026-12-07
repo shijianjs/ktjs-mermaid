@@ -37,7 +37,7 @@ fun main() {
             apiUrl = SiteMenu.API_URL,
             sourceUrl = SiteMenu.SOURCE_URL,
             // The same file the documentation and the README show.
-            logoSrc = "img/ktjs-mermaid-logo.png",
+            logoSrc = "img/ktjs-mermaid-logo.svg",
         ),
     )
 }
