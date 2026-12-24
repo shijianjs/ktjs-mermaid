@@ -170,7 +170,7 @@ internal class PlaygroundPage : DemoPage() {
                     mermaid.render("ktjs-mermaid-demo-$renders", text, staging).then(
                         { result ->
                             canvas.innerHTML = HtmlSource(result.svg)
-                            result.bindFunctions?.invoke(canvas)
+                            result.bindFunctions?.invoke(canvas, null)
                             status.textContent = playgroundTexts.current.renderedPrefix + result.diagramType
                             Unit
                         },

@@ -15,7 +15,7 @@ sidebar_position: 2
 
 ```kotlin
 dependencies {
-    implementation("io.github.shijianjs:ktjs-mermaid:12.3.0-kt.1")
+    implementation("io.github.shijianjs:ktjs-mermaid:13.0.0-kt.2")
 }
 ```
 
@@ -43,14 +43,15 @@ val host = document.createElement("div")
 document.body.append(host)
 mermaid.render("graph-1", "graph TD; A-->B", host).then { result ->
     host.innerHTML = HtmlSource(result.svg)
-    // 3. Bind the listeners mermaid registered while rendering (tooltips, link clicks).
-    result.bindFunctions?.invoke(host)
+    // 3. Run registered extensions' post-mount hooks (only present when an extension has one).
+    result.bindFunctions?.invoke(host, null)
     println(result.diagramType) // "flowchart-v2"
 }
 ```
 
-`render` returns `RenderResult`: the markup, the detected diagram type and the bind function. Insert
-the markup yourself — the wrapper does not touch your DOM beyond the container it measures in.
+`render` returns `RenderResult`: the markup, the detected diagram type, its size and warnings, and —
+when a registered extension has an `afterMount` hook — the bind function. Insert the markup
+yourself: the wrapper does not touch your DOM beyond the container it measures in.
 
 ## Parsing without rendering
 
@@ -81,7 +82,8 @@ up only the new diagrams.
 
 ## Configuration
 
-`MermaidConfig` is the whole upstream configuration tree, generated from mermaid's own `.d.ts`:
+`MermaidConfig` is the whole upstream configuration tree, generated from `@mermaid-js/core`'s own
+schema declarations:
 diagram-specific blocks (`flowchart`, `sequence`, `gantt`, …), string-literal unions with their
 constants (`MermaidConfigThemes.dark`, `MermaidConfigSecurityLevels.loose`), and CSS lengths
 (`StringOrDouble("12px")`). Build it with `unsafeJso`:
@@ -90,10 +92,9 @@ constants (`MermaidConfigThemes.dark`, `MermaidConfigSecurityLevels.loose`), and
 mermaid.initialize(
     unsafeJso<MermaidConfig> {
         theme = MermaidConfigThemes.dark
-        look = MermaidConfigLook("handDrawn")
+        lineHops = MermaidConfigLineHops("arc")
         flowchart = unsafeJso {
-            htmlLabels = false
-            curve = FlowchartDiagramConfigCurves.linear
+            curve = MermaidConfigCurves.linear
             nodeSpacing = 30.0
         }
     },

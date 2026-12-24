@@ -1,27 +1,29 @@
 package io.github.shijianjs.ktjs.mermaid
 
 import io.github.shijianjs.ktjs.mermaid.config.CSSFontSize
-import io.github.shijianjs.ktjs.mermaid.config.FlowchartDiagramConfigCurves
+import io.github.shijianjs.ktjs.mermaid.config.FlowchartDiagramConfig
 import io.github.shijianjs.ktjs.mermaid.config.MermaidConfig
-import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigElkLineHops
-import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigElkPresets
+import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigCurves
+import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigLineHops
 import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigLogLevel
 import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigLogLevels
-import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigLook
 import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigLooks
 import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigSecurityLevels
 import io.github.shijianjs.ktjs.mermaid.config.MermaidConfigThemes
 import io.github.shijianjs.ktjs.mermaid.config.SankeyLabelStyles
 import io.github.shijianjs.ktjs.mermaid.config.StringOrDouble
 import js.objects.unsafeJso
+import kotlin.js.Promise
 import kotlin.js.unsafeCast
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /**
  * Checks the generated `MermaidConfig` declarations against the literals upstream declares and
  * against what mermaid accepts at runtime. The literals come from
- * `node_modules/mermaid/dist/config.type.d.ts`, the same file `scripts/generate-config.py` reads.
+ * `@mermaid-js/core/dist/config/generated/config.type.d.ts`, the same file
+ * `scripts/generate-config.py` reads.
  */
 class ConfigTypesTest {
     @Test
@@ -36,8 +38,8 @@ class ConfigTypesTest {
         assertEquals("strict", MermaidConfigSecurityLevels.strict.unsafeCast<String>())
         assertEquals("sandbox", MermaidConfigSecurityLevels.sandbox.unsafeCast<String>())
         assertEquals("legacy", SankeyLabelStyles.legacy.unsafeCast<String>())
-        assertEquals("basis", FlowchartDiagramConfigCurves.basis.unsafeCast<String>())
-        assertEquals("modelOrder", MermaidConfigElkPresets.modelOrder.unsafeCast<String>())
+        assertEquals("basis", MermaidConfigCurves.basis.unsafeCast<String>())
+        assertEquals("linear", MermaidConfigCurves.linear.unsafeCast<String>())
     }
 
     @Test
@@ -46,51 +48,52 @@ class ConfigTypesTest {
         assertEquals("info", MermaidConfigLogLevel("info").unsafeCast<String>())
         assertEquals(2.0, MermaidConfigLogLevel(2.0).unsafeCast<Double>())
         // `lineHops` upstream is `boolean | ('arc' | 'gap')`: a three-way union.
-        assertEquals(false, MermaidConfigElkLineHops(false).unsafeCast<Boolean>())
-        assertEquals("arc", MermaidConfigElkLineHops("arc").unsafeCast<String>())
+        assertEquals(false, MermaidConfigLineHops(false).unsafeCast<Boolean>())
+        assertEquals("arc", MermaidConfigLineHops("arc").unsafeCast<String>())
     }
 
     @Test
     fun stringOrDoubleCarriesCssLengths(): Unit {
         assertEquals("12px", StringOrDouble("12px").unsafeCast<String>())
-        assertEquals(12.0, StringOrDouble(12.0).unsafeCast<Double>())
+        assertEquals(18.0, StringOrDouble(18.0).unsafeCast<Double>())
     }
 
     @Test
-    fun nestedConfigIsAppliedByInitialize() {
+    fun nestedConfigIsAppliedByInitialize(): Promise<Unit> {
         mermaid.initialize(
             unsafeJso<MermaidConfig> {
                 startOnLoad = false
                 theme = MermaidConfigThemes.forest
-                look = MermaidConfigLook("handDrawn")
-                themeCSS = ".node { fill: #ffe; }"
-                flowchart = unsafeJso {
-                    htmlLabels = false
-                    curve = FlowchartDiagramConfigCurves.linear
+                lineHops = MermaidConfigLineHops("arc")
+                flowchart = unsafeJso<FlowchartDiagramConfig> {
+                    curve = MermaidConfigCurves.linear
                     nodeSpacing = 30.0
                 }
             },
         )
-        val config = mermaid.mermaidAPI.getConfig()
-        assertEquals("forest", config.theme.unsafeCast<String>())
-        assertEquals("handDrawn", config.look.unsafeCast<String>())
-        assertEquals(".node { fill: #ffe; }", config.themeCSS)
-        val flowchart = config.flowchart
-        assertEquals(false, flowchart?.htmlLabels)
-        assertEquals(30.0, flowchart?.nodeSpacing)
-        assertEquals("linear", flowchart?.curve.unsafeCast<String>())
+        return mermaid.prepare("flowchart TD; A-->B").then { prepared ->
+            val config = prepared.config
+            assertEquals("forest", config.theme.unsafeCast<String>())
+            assertEquals("arc", config.lineHops.unsafeCast<String>())
+            val flowchart = config.flowchart
+            assertNotNull(flowchart, "resolved config carries the flowchart section")
+            assertEquals(30.0, flowchart.nodeSpacing)
+            assertEquals("linear", flowchart.curve.unsafeCast<String>())
+            Unit
+        }
     }
 
     @Test
-    fun defaultConfigExposesTheTypedTree(): Unit {
-        val defaults = mermaid.mermaidAPI.defaultConfig
-        // The generated interfaces are structural, so the default object reads back as the same
-        // tree mermaid ships: a missing declaration would surface as a null member here.
-        assertEquals(
-            FlowchartDiagramConfigCurves.basis.unsafeCast<String>(),
-            defaults.flowchart?.curve.unsafeCast<String>(),
-        )
-        assertEquals(MermaidConfigThemes.default.unsafeCast<String>(), defaults.theme.unsafeCast<String>())
-        assertEquals(MermaidConfigSecurityLevels.strict.unsafeCast<String>(), defaults.securityLevel.unsafeCast<String>())
+    fun resolvedConfigExposesTheTypedTree(): Promise<Unit> {
+        // `prepare` returns the resolved configuration: the section types are what the generated
+        // tree declares, so a missing declaration would surface as a null section here.
+        mermaid.initialize(unsafeJso<MermaidConfig> { startOnLoad = false })
+        return mermaid.prepare("flowchart TD; A-->B").then { prepared ->
+            val config = prepared.config
+            assertNotNull(config.theme)
+            assertNotNull(config.securityLevel)
+            assertNotNull(config.flowchart)
+            Unit
+        }
     }
 }

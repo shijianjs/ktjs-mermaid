@@ -26,9 +26,9 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 
 <ktjs-features section-title="为什么用这个 wrapper" tinted>
 
-<ktjs-feature icon="lucide:type" title="覆盖完整公开面">入口对象、`RenderResult`、`ParseResult`、`MermaidAPI`、`Diagram`、图型定义契约、图标包、布局 loader —— 上游 `.d.ts` 导出的每一个成员都有对应声明。</ktjs-feature>
+<ktjs-feature icon="lucide:type" title="覆盖完整公开面">入口对象、`RenderResult`、`Prepared`、`MermaidError`、注册契约、图标包、布局 loader —— 导出的 API 与它依赖的类型都有对应声明。</ktjs-feature>
 
-<ktjs-feature icon="lucide:list-tree" title="配置就是真类型">`MermaidConfig` 由 mermaid 自己的声明生成：36 个接口、572 个成员，每个字面量联合都有常量对象，所以 `MermaidConfigThemes.dark` 是编译器认识的值。</ktjs-feature>
+<ktjs-feature icon="lucide:list-tree" title="配置就是真类型">`MermaidConfig` 由 mermaid 自己的 schema 声明生成：45 个声明，每个字面量联合都有常量对象，所以 `MermaidConfigThemes.dark` 是编译器认识的值。</ktjs-feature>
 
 <ktjs-feature icon="lucide:flask-conical" title="对着真库测">测试在 Chromium 里真的渲染、解析、配置图表；字面量常量逐条对照上游字符串，重新生成的文件不会悄悄漂移。</ktjs-feature>
 

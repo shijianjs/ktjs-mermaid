@@ -1,9 +1,9 @@
 package io.github.shijianjs.ktjs.mermaid
 
 import io.github.shijianjs.ktjs.mermaid.config.MermaidConfig
-import kotlin.js.JsAny
 import kotlin.js.Promise
 import web.dom.Element
+import web.html.HTMLElement
 
 /**
  * The mermaid singleton: the module's default export.
@@ -13,41 +13,34 @@ import web.dom.Element
  * val result = mermaid.render("graph1", "graph TD; A-->B").await()
  * ```
  *
- * Upstream: `interface Mermaid` plus `const mermaid: Mermaid` in `mermaid/src/mermaid.ts`.
+ * Upstream: `interface Mermaid` in `@mermaid-js/mermaid-base` (`api.d.ts`), the shape of the
+ * default export in `mermaid` (`dist/index.d.ts`).
  */
 external interface Mermaid {
     /**
      * When `true`, mermaid renders every `.mermaid` element as soon as the document is loaded.
      *
      * Only meaningful before the module runs; a wrapper that renders explicitly keeps this `false`.
+     *
+     * @deprecated Upstream prefers `initialize({ startOnLoad: false })`.
      */
     var startOnLoad: Boolean
 
     /**
      * The handler called when a diagram fails to parse.
      *
-     * Upstream: `parseError?: ParseErrorFunction`.
+     * @deprecated Upstream recommends catching the [MermaidError] that [parse] or [render] rejects
+     * with; [setParseErrorHandler] installs the same hook.
      */
-    var parseError: ParseErrorFunction?
+    var parseError: ParseErrorHandler?
 
     /**
-     * The deprecated, internal API object.
+     * Parses the text and loads whatever rendering it will need, without drawing.
      *
-     * Upstream marks it `@internal` and `@deprecated`: use [parse], [render], [initialize] and [run]
-     * instead. It stays declared because upstream exposes it.
+     * @return what [renderSync] needs; its `config` is the resolved configuration, which is how a
+     *   caller reads back what [initialize] applied.
      */
-    val mermaidAPI: MermaidAPI
-
-    /**
-     * Validates a diagram without rendering it.
-     *
-     * Resolves to [ParseResult] when the text is valid. With `options.suppressErrors = true` it
-     * resolves to `false` for invalid text instead of throwing, which is why the declared result is
-     * the opaque [ParseResultOrFalse]; [parseOrNull] is the nullable shortcut.
-     *
-     * `UnknownDiagramError` is thrown when no diagram type matches the text.
-     */
-    fun parse(text: String, options: ParseOptions? = definedExternally): Promise<ParseResultOrFalse>
+    fun prepare(text: String, options: SvgRenderOptions? = definedExternally): Promise<Prepared>
 
     /**
      * Renders a diagram to SVG markup.
@@ -56,26 +49,50 @@ external interface Mermaid {
      *
      * @param id the id the rendered SVG element gets; it has to be unique per document.
      * @param text the diagram definition.
-     * @param container where mermaid may draw while measuring; it inserts a hidden container into
-     *   the body when this is omitted, and removes it once rendering is done.
-     * @return the SVG markup, the detected diagram type and the function that binds the diagram's
-     *   event listeners after insertion.
+     * @param container where mermaid may draw while measuring; when omitted mermaid inserts a
+     *   hidden container into the body and removes it once rendering is done.
+     * @return the SVG markup, the detected diagram type, its size and warnings.
      */
     fun render(id: String, text: String, container: Element? = definedExternally): Promise<RenderResult>
 
     /**
-     * Renders every element matching `nodes`.
-     *
-     * @deprecated Upstream deprecates it in favour of [initialize] plus [run].
+     * Renders a diagram to SVG markup with explicit options (per-call config, output id prefix,
+     * width fitting, placeholders), without a container.
      */
-    fun init(
-        config: MermaidConfig? = definedExternally,
-        nodes: InitNodes? = definedExternally,
-        callback: ((String) -> Unit)? = definedExternally,
-    ): Promise<Unit>
+    @Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
+    fun render(id: String, text: String, options: SvgRenderOptions): Promise<RenderResult>
 
     /**
-     * Finds the diagrams already in the document and renders them.
+     * Renders a diagram to text (`format: 'ascii'`).
+     *
+     * Same function upstream as [render]; callers reach it through [TextRenderOptions] naming
+     * `ascii` as the format.
+     */
+    fun renderText(id: String, text: String, options: TextRenderOptions): Promise<TextRenderResult>
+
+    /**
+     * Draws a diagram synchronously. [prepare] (or [preload]) must have loaded what the text needs,
+     * otherwise this throws `NotLoadedError`.
+     */
+    fun renderSync(text: String, options: SvgRenderOptions? = definedExternally): RenderResult
+
+    /**
+     * Loads the resources a later [renderSync] needs: diagram types, layouts, themes, icon packs,
+     * text-output hooks or registered extensions.
+     */
+    fun preload(request: PreloadRequest): Promise<Unit>
+
+    /**
+     * Validates a diagram without rendering it.
+     *
+     * Resolves to [ParseResult] when the text is valid. With `options.suppressErrors = true` it
+     * resolves to `false` for invalid text instead of rejecting, which is why the declared result
+     * is the opaque [ParseResultOrFalse]; [parseOrNull] is the nullable shortcut.
+     */
+    fun parse(text: String, options: ParseOptions? = definedExternally): Promise<ParseResultOrFalse>
+
+    /**
+     * Renders every element matching `nodes`.
      *
      * Elements that were rendered before are marked with `data-processed` and skipped, so calling
      * this again after adding markup picks up only the new diagrams.
@@ -83,29 +100,10 @@ external interface Mermaid {
     fun run(options: RunOptions? = definedExternally): Promise<Unit>
 
     /**
-     * Registers layout algorithms, e.g. the ELK one.
-     *
-     * The loaders run lazily: a diagram that names the algorithm triggers its loader.
+     * Keeps one element rendered: draws [text] into [el], re-renders on resize when
+     * `availableWidth` is set, and returns a handle that updates or destroys the mount.
      */
-    fun registerLayoutLoaders(loaders: Array<LayoutLoaderDefinition>)
-
-    /**
-     * Registers diagram types contributed from outside mermaid.
-     *
-     * Detectors run in registration order, so register more specific ones first.
-     */
-    fun registerExternalDiagrams(
-        diagrams: Array<ExternalDiagramDefinition>,
-        options: RegisterExternalDiagramsOptions? = definedExternally,
-    ): Promise<Unit>
-
-    /**
-     * Applies the configuration that every later parse and render starts from.
-     *
-     * Call it before the first render; the wrapper's `startOnLoad` stays `false`, so nothing is
-     * rendered implicitly.
-     */
-    fun initialize(config: MermaidConfig)
+    fun mount(el: HTMLElement, text: String, options: MountOptions? = definedExternally): Mounted
 
     /**
      * Renders the diagrams of a page that finished loading, using whatever configuration the page
@@ -116,21 +114,63 @@ external interface Mermaid {
     fun contentLoaded()
 
     /**
+     * Registers layout algorithms, e.g. the ELK one.
+     *
+     * A loader runs lazily when a diagram names the algorithm.
+     */
+    fun registerLayoutLoaders(loaders: Array<LayoutLoader>)
+
+    /**
+     * Registers diagram types, extensions or layouts from outside mermaid.
+     */
+    fun registerPlugins(plugins: Array<MermaidPlugin>, options: RegisterOptions? = definedExternally): Promise<Unit>
+
+    /**
+     * Registers diagram types contributed from outside mermaid.
+     *
+     * Detectors run in registration order, so register more specific ones first.
+     */
+    fun registerExternalDiagrams(
+        diagrams: Array<ExternalDiagram>,
+        options: RegisterOptions? = definedExternally,
+    ): Promise<Unit>
+
+    /**
+     * Applies the configuration that every later parse and render starts from.
+     *
+     * Call it before the first render; the wrapper's `startOnLoad` stays `false`, so nothing is
+     * rendered implicitly.
+     */
+    fun initialize(config: MermaidConfig? = definedExternally)
+
+    /**
      * Installs a parse-error handler.
      *
-     * Provided for environments where [parseError] cannot be assigned directly — a Kotlin/JS
-     * consumer can assign it, so this is mostly the upstream escape hatch.
+     * @deprecated Upstream recommends catching the [MermaidError] that [parse] or [render] rejects
+     * with; the same hook as [parseError].
      */
-    fun setParseErrorHandler(handler: (err: JsAny?, hash: JsAny?) -> Unit)
+    fun setParseErrorHandler(handler: ParseErrorHandler)
 
     /**
      * Detects which diagram type [text] belongs to.
      *
-     * @return the diagram key, e.g. `"flowchart-v2"`, or `""` when nothing matches.
-     * Upstream throws `UnknownDiagramError` for unrecognized text; the declared `String`
-     *   return is what upstream's signature promises.
+     * @return the v12 diagram type key, e.g. `"flowchart-v2"`, or `""` when nothing matches.
      */
     fun detectType(text: String, config: MermaidConfig? = definedExternally): String
+
+    /**
+     * Whether the diagram type [type] can render in [format] (`"svg"` or `"ascii"`).
+     */
+    fun supportsFormat(type: String, format: PluginFormat): Boolean
+
+    /**
+     * @deprecated Upstream prefers `initialize(config)`, then `run({ querySelector, nodes })`.
+     */
+    fun init(
+        config: MermaidConfig? = definedExternally,
+        nodes: InitNodes? = definedExternally,
+        callback: ((String) -> Unit)? = definedExternally,
+    ): Promise<Unit>
 
     /**
      * Registers icon packs, so diagrams can reference them as `prefix:name`.
@@ -142,6 +182,8 @@ external interface Mermaid {
 
     /**
      * The ids of every registered diagram type.
+     *
+     * @deprecated Upstream prefers [detectType] and [supportsFormat].
      */
     fun getRegisteredDiagramsMetadata(): Array<RegisteredDiagramMetadata>
 }
@@ -153,84 +195,3 @@ external interface Mermaid {
  */
 val mermaid: Mermaid
     get() = mermaidDefault
-/**
- * The deprecated API object behind [Mermaid.mermaidAPI].
- *
- * Upstream marks the whole object `@internal`; only the members that are not superseded by the
- * top-level functions are typed here, and [Mermaid] itself is the supported entry point.
- */
-external interface MermaidAPI {
-    /** Renders a diagram; same function as [Mermaid.render]. */
-    fun render(id: String, text: String, svgContainingElement: Element? = definedExternally): Promise<RenderResult>
-
-    /** Validates a diagram without rendering it; same function as [Mermaid.parse]. */
-    fun parse(text: String, options: ParseOptions? = definedExternally): Promise<ParseResultOrFalse>
-
-    /** Applies a configuration; same function as [Mermaid.initialize]. */
-    fun initialize(config: MermaidConfig)
-
-    /**
-     * Upstream marks this deprecated: it does nothing and is overwritten by the next [render] or
-     * [parse].
-     */
-    fun setConfig(config: MermaidConfig): MermaidConfig
-
-    /** The configuration currently in effect. */
-    fun getConfig(): MermaidConfig
-
-    /** The configuration that `reset` falls back to. */
-    fun getSiteConfig(): MermaidConfig
-
-    /** Replaces the site configuration and returns the merged result. */
-    fun updateSiteConfig(config: MermaidConfig): MermaidConfig
-
-    /** Resets the current configuration to the site configuration. */
-    fun reset()
-
-    /** Resets the site configuration too. */
-    fun globalReset()
-
-    /** mermaid's default configuration, the base every `initialize` merges into. */
-    val defaultConfig: MermaidConfig
-
-    /**
-     * Parses the text into a diagram object.
-     *
-     * The DOM-free half of what [Mermaid.render] does, for callers that want to inspect or drive a
-     * diagram themselves.
-     */
-    fun getDiagramFromText(text: String, metadata: DiagramMetadata? = definedExternally): Promise<Diagram>
-}
-
-/**
- * A parsed diagram.
- *
- * Upstream: `class Diagram` in `mermaid/src/Diagram.ts`, reachable through
- * [MermaidAPI.getDiagramFromText]. Its static `fromText` factory is not exposed: the package entry
- * does not export the class, so the instance route is the one a consumer can take.
- */
-external class Diagram {
-    /** The diagram type key, e.g. `"flowchart-v2"`. */
-    val type: String
-
-    /** The text the diagram was parsed from. */
-    val text: String
-
-    /** The data store the parser filled in. */
-    val db: DiagramDB
-
-    /** The parser that produced [db]. */
-    val parser: ParserDefinition
-
-    /** The renderer that draws [db]. */
-    val renderer: DiagramRenderer
-
-    /** Draws the diagram into a new element with [id]. */
-    fun render(id: String, version: String): Promise<Unit>
-
-    /** The parser of this diagram. */
-    fun getParser(): ParserDefinition
-
-    /** The diagram type key; same as [type]. */
-    fun getType(): String
-}

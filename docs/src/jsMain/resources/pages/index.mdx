@@ -27,9 +27,9 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 
 <ktjs-features section-title="Why this wrapper" tinted>
 
-<ktjs-feature icon="lucide:type" title="The whole public surface">The entry object, `RenderResult`, `ParseResult`, `MermaidAPI`, `Diagram`, the diagram-definition contracts, icon packs, layout loaders — every upstream `.d.ts` export has a declaration.</ktjs-feature>
+<ktjs-feature icon="lucide:type" title="The whole public surface">The entry object, `RenderResult`, `Prepared`, `MermaidError`, the registration contracts, icon packs and layout loaders — the exported API and the supporting types it needs have declarations.</ktjs-feature>
 
-<ktjs-feature icon="lucide:list-tree" title="Config as real types">`MermaidConfig` is generated from mermaid's own declarations: 36 interfaces, 572 members, and a constants object for every string-literal union, so `MermaidConfigThemes.dark` is a value the compiler knows.</ktjs-feature>
+<ktjs-feature icon="lucide:list-tree" title="Config as real types">`MermaidConfig` is generated from mermaid's own schema declarations: 45 declarations and a constants object for every string-literal union, so `MermaidConfigThemes.dark` is a value the compiler knows.</ktjs-feature>
 
 <ktjs-feature icon="lucide:flask-conical" title="Tested against the library">The tests render, parse and configure real diagrams in Chromium; literal constants are asserted against the upstream strings, so a regenerated file cannot drift unnoticed.</ktjs-feature>
 

@@ -11,24 +11,24 @@ being precise.
 
 | File | Contents |
 | --- | --- |
-| `Mermaid.kt` | the `Mermaid` entry interface, the `mermaid` accessor, `MermaidAPI`, `Diagram` |
+| `Mermaid.kt` | the `Mermaid` entry interface and the `mermaid` accessor |
 | `MermaidDefault.kt` | the `@JsModule("mermaid")` default import |
-| `MermaidTypes.kt` | `RunOptions`, `RenderResult`, `ParseOptions`, `ParseResult`, `DetailedError`, `UnknownDiagramError`, `InitNodes`, `parseOrNull` |
-| `DiagramApi.kt` | the diagram-definition contracts: `DiagramDB`, `DiagramRenderer`, `ParserDefinition`, `DiagramDefinition`, `ExternalDiagramDefinition`, `DiagramOrientation`, the d3 selection handles |
+| `MermaidTypes.kt` | `RenderOptions`, `RenderResult`, `Prepared`, `Mounted`, `ParseOptions`, `ParseResult`, `RunOptions`, `MountOptions`, `PreloadRequest`, `Warning`, `MermaidError`, `PluginFormat`, `InitNodes`, `parseOrNull` |
+| `DiagramApi.kt` | the registration contracts: `LazyDiagram`, `ExternalDiagram`, `MermaidPlugin`, `ExtensionPlugin`, `MountContext` |
 | `Icons.kt` | the Iconify JSON shapes and the two icon-loader kinds |
-| `Layouts.kt` | `LayoutAlgorithm`, `LayoutLoaderDefinition`, `RenderOptions`, `LayoutData`, `InternalHelpers` |
+| `Layouts.kt` | `LayoutLoader`, `LayoutEngine`, `LayoutGraph` / `LayoutContext` / `LayoutModel`, `LayoutSupport` |
 | `config/ConfigTypes.kt` | the generated `MermaidConfig` tree |
 
 The split follows the upstream declaration files: a type lives next to the feature that owns it, so
-`DiagramRenderer` is not buried in a file about the entry point.
+`LayoutLoader` is not buried in a file about the entry point.
 ```mermaid
 flowchart TB
-  ENTRY["Mermaid.kt<br/>Mermaid entry, MermaidAPI, Diagram"] --> DEF["MermaidDefault.kt<br/>@JsModule(''mermaid'') default import"]
-  ENTRY --> TYPES["MermaidTypes.kt<br/>RunOptions, RenderResult, ParseOptions, DetailedError …"]
-  ENTRY --> DIAG["DiagramApi.kt<br/>DB, renderer, parser definition, d3 handles"]
+  ENTRY["Mermaid.kt<br/>Mermaid entry interface"] --> DEF["MermaidDefault.kt<br/>@JsModule(''mermaid'') default import"]
+  ENTRY --> TYPES["MermaidTypes.kt<br/>RenderResult, Prepared, MermaidError, options …"]
+  ENTRY --> DIAG["DiagramApi.kt<br/>registration contracts"]
   ENTRY --> ICONS["Icons.kt<br/>Iconify JSON + the two icon loaders"]
-  ENTRY --> LAYOUT["Layouts.kt<br/>layout algorithms, render options, helpers"]
-  ENTRY --> CFG["config/ConfigTypes.kt<br/>generated MermaidConfig (36 interfaces, 572 members)"]
+  ENTRY --> LAYOUT["Layouts.kt<br/>layout loaders and engine handles"]
+  ENTRY --> CFG["config/ConfigTypes.kt<br/>generated MermaidConfig (45 declarations)"]
 ```
 
 A page therefore touches one entry object (`mermaid`) and one config record; everything else is
@@ -36,9 +36,9 @@ grouped by the upstream file it came from.
 
 ## The configuration tree is generated
 
-`MermaidConfig` is 36 interfaces and 572 members. Hand-copying them would be wrong within one
-upstream minor release, so `scripts/generate-config.py` reads `node_modules/mermaid/dist/config.type.d.ts`
-and emits `config/ConfigTypes.kt`:
+`MermaidConfig` is 45 declarations and thousands of lines in mermaid 13. Hand-copying them would be
+wrong within one upstream minor release, so `scripts/generate-config.py` reads
+`@mermaid-js/core/dist/config/generated/config.type.d.ts` and emits `config/ConfigTypes.kt`:
 
 ```bash
 ./gradlew kotlinNpmInstall          # put mermaid's declarations under node_modules
@@ -64,17 +64,17 @@ record the exception in [coverage.md](https://github.com/shijianjs/ktjs-mermaid/
 
 ## What is opaque, and why
 
-Some upstream types describe structures nobody builds by hand, or d3 helpers Kotlin/JS cannot model
-directly. They stay `external interface` handles so the signatures remain honest:
+Some upstream types describe structures nobody builds by hand, or deep plugin hooks Kotlin/JS cannot
+model ergonomically. They stay `external interface` handles so the signatures remain honest:
 
 | Type | Why it is a handle |
 | --- | --- |
-| `LayoutData` | the graph a custom layout receives; upstream describes several hundred lines of it, and a layout only passes it straight back |
-| `InternalHelpers` | upstream marks it deprecated and internal ("definitions will change without notice"); `InternalHelpers.helper(name)` reads a single helper |
-| `SVG`, `SVGGroup`, `HTML` | d3 selections — kotlin-wrappers does not model d3 |
-| `StyleClasses` | upstream is `Map<string, DiagramStyleClassDef>`, and kotlin-wrappers' `JsMap` bounds its keys by `JsAny?`, which a Kotlin `String` key does not satisfy; `StyleClasses.styleClass(id)` reads an entry |
+| `LayoutGraph`, `LayoutContext`, `LayoutModel` | a layout receives the graph from mermaid and returns a model for it; the structure is hundreds of lines and nobody builds one by hand |
+| `MountContext`, `Diagnostic` | produced by mermaid and passed to an extension or error handler |
+| `Warning.range` / `related` | opaque source spans |
+| `ExternalDiagram` / `ExtensionPlugin` plugin objects | the `DiagramPlugin` / `ExtensionPlugin` lifecycle hooks stay `JsAny`; the wrapper types the lazy-diagram registration shape and accepts already-built JS plugin objects through factories |
 
-## Two upstream quirks worth writing down
+## Three upstream quirks worth writing down
 
 - **The default export.** mermaid's entry has a single `default` export. An `external object` for the
   module namespace compiles to a *named* import (`import { MermaidModule } from "mermaid"`), which
@@ -84,14 +84,19 @@ directly. They stay `external interface` handles so the signatures remain honest
   svg up by `id` in the document. Passing a container that already carries that id makes mermaid
   measure the container instead of the svg, and rendering dies with
   `svg.node(...)?.getBBox is not a function`.
+- **v13 dropped `mermaidAPI`, `Diagram` and `defaultConfig`.** Read the configuration back through
+  `prepare(...).config`; `bindFunctions` is only present when a registered extension has an
+  `afterMount` hook; and config keys removed in v13 (`look`, `themeCSS`, `htmlLabels`, …) are dropped
+  by the resolver with a warning rather than kept.
 
 ## Testing
 
 The module's tests run in Chromium, because a diagram is only real once it is measured and laid out.
 Each case calls the library: render into a container and insert the result, parse valid and invalid
-text, detect types, read the configuration back after `initialize`, wrap the literal unions, and reach
-`Diagram` through `mermaidAPI`. Literal constants are asserted against the upstream strings, so a
-regenerated config file cannot silently drift.
+text, detect types, read the configuration back through `prepare`, draw with `renderSync` after
+`prepare`, mount and update a diagram, wrap the literal unions, and check typed `MermaidError`
+codes. Literal constants are asserted against the upstream strings, so a regenerated config file
+cannot silently drift.
 
 Coverage of the public surface, including what is deliberately not wrapped, is tracked in
 [coverage.md](https://github.com/shijianjs/ktjs-mermaid/blob/main/docs/development/coverage.md).

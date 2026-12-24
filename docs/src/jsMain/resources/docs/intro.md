@@ -7,9 +7,9 @@ title: Introduction
 
 `ktjs-mermaid` is a Kotlin/JS wrapper for [mermaid](https://mermaid.js.org/), the diagramming
 library that turns `graph TD; A-->B` into SVG. It maps the whole public surface of the npm package
-`mermaid@12.3.0` onto `external` declarations the compiler checks: the entry object, the render and
-parse results, the icon-pack and layout registries, the `Diagram` and `DiagramAPI` types behind them,
-and the complete `MermaidConfig` tree.
+`mermaid@13.0.0` onto `external` declarations the compiler checks: the entry object, the render and
+parse results, typed errors and warnings, icon-pack and layout loaders, the plugin registration
+shapes, and the complete `MermaidConfig` tree.
 
 ## What is in it
 
@@ -40,7 +40,7 @@ The API reference under `/api/` is Dokka output for the published module — the
 
 ```mermaid
 flowchart TB
-  A["ktjs-mermaid<br/>(declarations)"] --> B["mermaid@12<br/>npm package"]
+  A["ktjs-mermaid<br/>(declarations)"] --> B["mermaid@13<br/>npm package"]
   D["demo page"] --> A
   G["docs site"] --> A
   G --> P["GitHub Pages"]

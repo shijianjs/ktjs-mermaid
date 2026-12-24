@@ -10,19 +10,265 @@ import web.dom.NodeList
 import web.html.HTMLElement
 
 /**
- * Handler installed through [Mermaid.setParseErrorHandler] (or assigned to [Mermaid.parseError]).
+ * The handler called when a diagram fails to parse.
  *
- * Upstream declares `(err: string | DetailedError | unknown, hash?: any) => void`. The `unknown`
- * branch makes the error untypeable, so the first parameter is [JsAny]: narrow it with
- * [isDetailedError] and [detailedError] when the caller wants the structured form, or read a
- * `String` for the plain one.
+ * Upstream declares `(error: MermaidError) => void`.
  */
-typealias ParseErrorFunction = (JsAny?, JsAny?) -> Unit
+typealias ParseErrorHandler = (MermaidError) -> Unit
+
+/**
+ * One diagnostic of a [MermaidError].
+ *
+ * Upstream types the element as core's `Diagnostic` (source range, message, severity); the
+ * wrapper keeps it opaque because a consumer only inspects the error itself.
+ */
+external interface Diagnostic
+
+/**
+ * The structured error [Mermaid.parse] and [Mermaid.render] reject with.
+ *
+ * Upstream: `class MermaidError extends Error` in `@mermaid-js/core` (`pipeline/errors.d.ts`).
+ */
+external interface MermaidError {
+    /** The error category, e.g. [MermaidErrorCodes.syntax]. */
+    val code: MermaidErrorCode
+
+    /** The error class name, `"MermaidError"`. */
+    val name: String
+
+    /** The full message, possibly with the offending snippet and caret. */
+    val message: String
+
+    /** Single-line summary of the error: the first diagnostic or the first line of [message]. */
+    val shortMessage: String
+
+    /** The 1-based line in the original source (front matter included). */
+    val line: Double
+
+    /** The 1-based column. */
+    val column: Double
+
+    /** The offset in the original source text. */
+    val offset: Double
+
+    /** The length of the offending range. */
+    val length: Double
+
+    /** What the parser expected at the error position, when known. */
+    val expected: Array<String>?
+
+    /** Every diagnostic; the first is the primary one. */
+    val diagnostics: Array<Diagnostic>
+
+    /** For [MermaidErrorCodes.limit]: which limit was breached. */
+    val limit: String?
+}
+
+/**
+ * Categories a [MermaidError] can carry.
+ *
+ * Upstream: `MermaidErrorCode = 'SYNTAX' | 'SEMANTIC' | 'UNSUPPORTED_DIAGRAM' |
+ * 'UNSUPPORTED_FORMAT' | 'NOT_LOADED' | 'LIMIT' | 'INTERNAL'`.
+ */
+sealed external interface MermaidErrorCode
+
+/** Wraps one of the upstream error codes. */
+@Suppress("NOTHING_TO_INLINE")
+inline fun MermaidErrorCode(value: String): MermaidErrorCode = value.unsafeCast<MermaidErrorCode>()
+
+/** The values [MermaidErrorCode] accepts. */
+object MermaidErrorCodes {
+    inline val syntax: MermaidErrorCode get() = MermaidErrorCode("SYNTAX")
+    inline val semantic: MermaidErrorCode get() = MermaidErrorCode("SEMANTIC")
+    inline val unsupportedDiagram: MermaidErrorCode get() = MermaidErrorCode("UNSUPPORTED_DIAGRAM")
+    inline val unsupportedFormat: MermaidErrorCode get() = MermaidErrorCode("UNSUPPORTED_FORMAT")
+    inline val notLoaded: MermaidErrorCode get() = MermaidErrorCode("NOT_LOADED")
+    inline val limit: MermaidErrorCode get() = MermaidErrorCode("LIMIT")
+    inline val internal: MermaidErrorCode get() = MermaidErrorCode("INTERNAL")
+}
+
+/**
+ * Output formats a diagram type can render.
+ *
+ * Upstream: `PluginFormat = 'svg' | 'ascii'` in `@mermaid-js/core` (`pipeline/manifest.d.ts`).
+ */
+sealed external interface PluginFormat
+
+/** Wraps one of the upstream formats. */
+@Suppress("NOTHING_TO_INLINE")
+inline fun PluginFormat(value: String): PluginFormat = value.unsafeCast<PluginFormat>()
+
+/** The values [PluginFormat] accepts. */
+object PluginFormats {
+    /** `"svg"`: SVG markup. */
+    inline val svg: PluginFormat get() = PluginFormat("svg")
+
+    /** `"ascii"`: text drawn in character cells. */
+    inline val ascii: PluginFormat get() = PluginFormat("ascii")
+}
+
+/**
+ * A warning attached to a [RenderResult], a [TextRenderResult] or a [Prepared] diagram.
+ *
+ * Upstream: `Warning` in `@mermaid-js/core` (`pipeline/types.d.ts`). The range and related
+ * locations are opaque source spans.
+ */
+external interface Warning {
+    /** The warning code, e.g. `"ELK_NOT_INSTALLED"`. */
+    val code: String
+
+    /** The human-readable message. */
+    val message: String
+
+    /** The UTF-16 offset range in the source text, when there is one. */
+    val range: JsAny?
+
+    /** Secondary source locations, when present. */
+    val related: Array<JsAny>?
+
+    /** Config key path, for config warnings. */
+    val path: String?
+
+    /** Where the config value came from: `initialize`, `frontMatter` or `directive`. */
+    val source: String?
+
+    /** The text-output feature an `ASCII_DROPPED` warning is about. */
+    val feature: String?
+}
+
+/**
+ * Options shared by [Mermaid.prepare], [Mermaid.render] and [Mermaid.renderSync].
+ *
+ * Upstream: `RenderOptions` in `@mermaid-js/mermaid-base` (`api-types.d.ts`).
+ */
+external interface RenderOptions {
+    /** The root `<svg id>` and prefix of the other ids in the output. */
+    var id: String?
+
+    /** Per-call integrator config, merged over `initialize()`'s. */
+    var config: MermaidConfig?
+
+    /** Draw placeholders for missing resources, with a warning, instead of throwing. */
+    var placeholders: Boolean?
+
+    /** Output format: `svg` (default) or `ascii`. */
+    var format: PluginFormat?
+
+    /** Width in px the drawing should fit; `null` when unset. */
+    var availableWidth: Double?
+
+    /** The instant the diagram treats as now (a number or a `Date`). */
+    var now: JsAny?
+}
+
+/** Options of an SVG render (`format` absent or `"svg"`). */
+external interface SvgRenderOptions : RenderOptions
+
+/**
+ * Options of a text render (`format: "ascii"`).
+ *
+ * Upstream: `TextRenderOptions` in `@mermaid-js/mermaid-base` (`api-types.d.ts`).
+ */
+external interface TextRenderOptions : RenderOptions {
+    /** Include semantic runs for each output row. */
+    var styled: Boolean?
+
+    /** Per-call overrides of the `ascii` config keys. */
+    var ascii: JsAny?
+}
+
+/**
+ * A text render: `\n` line ends, no trailing spaces, byte-deterministic.
+ *
+ * Upstream: `TextRenderResult` in `@mermaid-js/mermaid-base` (`api-types.d.ts`).
+ */
+external interface TextRenderResult {
+    /** Always `"ascii"`. */
+    val format: String
+
+    /** The rendered text. */
+    val text: String
+
+    /** The widest line in cells. */
+    val columns: Double
+
+    /** The line count. */
+    val rows: Double
+
+    /** The detected diagram type. */
+    val diagramType: String
+
+    /** Warnings produced while drawing. */
+    val warnings: Array<Warning>
+}
+
+/**
+ * What [Mermaid.prepare] resolves to: the parse result a following [Mermaid.renderSync] reuses.
+ *
+ * Upstream: `Prepared` in `@mermaid-js/mermaid-base` (`api-types.d.ts`).
+ */
+external interface Prepared {
+    /** The detected diagram type, e.g. `"flowchart-v2"`. */
+    val diagramType: String
+
+    /** The resolved configuration the diagram was parsed with. */
+    val config: MermaidConfig
+
+    /** The diagram plugin's own parse result (model, AST, diagnostics, symbols). */
+    val parse: JsAny
+
+    /** Warnings produced while parsing. */
+    val warnings: Array<Warning>
+}
+
+/**
+ * A mounted diagram returned by [Mermaid.mount].
+ *
+ * Upstream: `Mounted` in `@mermaid-js/mermaid-base` (`dom.d.ts`).
+ */
+external interface Mounted {
+    /** The element the diagram is drawn into. */
+    val element: HTMLElement
+
+    /** The last successful render, if any. */
+    val result: RenderResult?
+
+    /** The error of the last render, when it failed. */
+    val error: MermaidError?
+
+    /** Settles with the first render. */
+    val ready: Promise<RenderResult>
+
+    /** Renders new text into the element. */
+    fun update(text: String): Promise<RenderResult>
+
+    /** Stops listening for resizes and font loads. The element keeps its content. */
+    fun destroy()
+}
+
+/**
+ * Options of [Mermaid.mount].
+ *
+ * Upstream: `MountOptions` in `@mermaid-js/mermaid-base` (`dom.d.ts`).
+ */
+external interface MountOptions {
+    /** Prefix of the ids in the output. */
+    var id: String?
+
+    /** Per-mount integrator config, merged over `initialize()`'s. */
+    var config: MermaidConfig?
+
+    /** Draw placeholders for missing resources instead of failing. */
+    var placeholders: Boolean?
+
+    /** Fit the drawing to a width: `true` for the element's width, or a fixed pixel width. */
+    var availableWidth: JsAny?
+}
 
 /**
  * Options of [Mermaid.run].
  *
- * Upstream: `RunOptions` in `mermaid/src/mermaid.ts`.
+ * Upstream: `RunOptions` in `@mermaid-js/mermaid-base` (`dom.d.ts`).
  */
 external interface RunOptions {
     /**
@@ -52,7 +298,7 @@ external interface RunOptions {
 /**
  * What [Mermaid.render] returns.
  *
- * Upstream: `RenderResult` in `mermaid/src/types.ts`.
+ * Upstream: `RenderResult` in `@mermaid-js/mermaid-base` (`api-types.d.ts`).
  */
 external interface RenderResult {
     /**
@@ -65,29 +311,32 @@ external interface RenderResult {
      */
     val diagramType: String
 
+    /** The width of the rendered diagram in px. */
+    val width: Double
+
+    /** The height of the rendered diagram in px. */
+    val height: Double
+
+    /** Warnings produced while drawing. */
+    val warnings: Array<Warning>
+
     /**
-     * Binds the event listeners mermaid needs after the SVG has been inserted into the document.
-     *
-     * Call it on the element the SVG was inserted into:
-     *
-     * ```kotlin
-     * val result = mermaid.render("graph1", "graph TD; A-->B").await()
-     * element.innerHTML = result.svg
-     * result.bindFunctions?.invoke(element)
-     * ```
+     * Runs the post-mount hooks of registered extensions. Only set when an extension registers an
+     * `afterMount` hook, so plain diagrams leave this `null`; the DOM adapter
+     * ([Mermaid.run]/[Mermaid.mount]) calls it after inserting the SVG.
      */
-    val bindFunctions: ((Element) -> Unit)?
+    val bindFunctions: ((Element, MountContext?) -> Unit)?
 }
 
 /**
  * Options of [Mermaid.parse].
  *
- * Upstream: `ParseOptions` in `mermaid/src/types.ts`.
+ * Upstream: `ParseOptions` in `@mermaid-js/mermaid-base` (`api-types.d.ts`).
  */
 external interface ParseOptions {
     /**
-     * When `true`, a syntax error returns `false` instead of throwing and instead of calling the
-     * parse-error handler.
+     * When `true`, a syntax error resolves to `false` instead of rejecting and instead of calling
+     * the parse-error handler.
      */
     var suppressErrors: Boolean?
 }
@@ -95,7 +344,8 @@ external interface ParseOptions {
 /**
  * The result of a successful [Mermaid.parse].
  *
- * Upstream: `ParseResult` in `mermaid/src/types.ts`.
+ * Upstream: `ParseResult` (declared `ParseResult12` for v12 compatibility) in
+ * `@mermaid-js/mermaid-base` (`api-types.d.ts`).
  */
 external interface ParseResult {
     /**
@@ -108,14 +358,17 @@ external interface ParseResult {
      * the diagram text.
      */
     val config: MermaidConfig
+
+    /** Warnings produced while parsing. */
+    val warnings: Array<Warning>
 }
 
 /**
  * `ParseResult | false`: what [Mermaid.parse] resolves to.
  *
- * Upstream returns `false` only when `options.suppressErrors` is `true`; otherwise it throws. Kotlin
- * cannot express a union of an object and a literal, so the result is opaque and callers either
- * cast it or use the [Mermaid.parseOrNull] extension, which turns `false` into `null`.
+ * Upstream resolves to `false` only when `options.suppressErrors` is `true`; otherwise it rejects.
+ * Kotlin cannot express a union of an object and a literal, so the result is opaque and callers
+ * either cast it or use the [Mermaid.parseOrNull] extension, which turns `false` into `null`.
  */
 external interface ParseResultOrFalse
 
@@ -130,65 +383,46 @@ inline fun ParseResultOrFalse(value: Boolean): ParseResultOrFalse =
     value.unsafeCast<ParseResultOrFalse>()
 
 /**
- * The structured form of a parse error, as passed to [Mermaid.parseError].
+ * What [Mermaid.preload] loads.
  *
- * Upstream: `DetailedError` in `mermaid/src/utils.ts`.
+ * Upstream: `PreloadRequest` in `@mermaid-js/mermaid-base` (`api-types.d.ts`).
  */
-external interface DetailedError {
-    /** The error message. */
-    var str: String
+external interface PreloadRequest {
+    /** Diagram types or plugin ids. */
+    var types: Array<String>?
 
-    /** The token hash the parser was at, as `any` upstream. */
-    var hash: JsAny?
+    /** Layout names. */
+    var layouts: Array<String>?
 
-    /** The underlying exception, if there was one. */
-    var error: JsAny?
+    /** Theme names. */
+    var themes: Array<String>?
 
-    /** Same message as [str], when the error came from an exception. */
-    var message: String?
+    /** Output formats to load, e.g. `"ascii"`. */
+    var formats: Array<PluginFormat>?
+
+    /** Icon pack names whose loaders should run. */
+    var iconPacks: Array<String>?
+
+    /** Load what a registered math extension provides. */
+    var math: Boolean?
+
+    /** Lazy registered extensions, by id. */
+    var extensions: Array<String>?
 }
 
-/**
- * True when [error] is a [DetailedError] rather than a plain string.
- *
- * Mirrors upstream `isDetailedError` (`'str' in error`), which `mermaid/src/utils.ts` uses to tell
- * the two shapes the parse-error handler can receive apart.
- */
-fun isDetailedError(error: JsAny?): Boolean = error != null && hasStrProperty(error)
-
-/**
- * Narrows [error] to [DetailedError] after [isDetailedError] returned `true`.
- */
-@Suppress("NOTHING_TO_INLINE")
-inline fun detailedError(error: JsAny): DetailedError = error.unsafeCast<DetailedError>()
-
-/**
- * Thrown by [Mermaid.render] and [Mermaid.parse] when the diagram type is not registered.
- *
- * Upstream: `class UnknownDiagramError extends Error` in `mermaid/src/errors.ts`.
- */
-external interface UnknownDiagramError {
-    /** Always `"UnknownDiagramError"`. */
-    val name: String
-
-    /** The message, e.g. `"No diagram type detected matching given configuration for text: …"`. */
-    val message: String
-}
-
-/**
- * Options of [Mermaid.registerExternalDiagrams].
- */
-external interface RegisterExternalDiagramsOptions {
-    /**
-     * When `true` (the default), the diagram loader runs only for text its detector matched.
-     */
+/** Options of [Mermaid.registerPlugins] and [Mermaid.registerExternalDiagrams]. */
+external interface RegisterOptions {
+    /** `false` loads each lazy diagram now instead of on first use. */
     var lazyLoad: Boolean?
+
+    /** `true` lets a diagram take over a first-party id or v12 type. */
+    var replace: Boolean?
 }
 
 /**
  * What [Mermaid.getRegisteredDiagramsMetadata] returns: the id of every registered diagram.
  *
- * Upstream is `Pick<ExternalDiagramDefinition, "id">`.
+ * Upstream is `Pick<ExternalDiagram, "id">`.
  */
 external interface RegisteredDiagramMetadata {
     /** The diagram type key, e.g. `"flowchart-v2"`. */
@@ -196,7 +430,7 @@ external interface RegisteredDiagramMetadata {
 }
 
 /**
- * `string | HTMLElement | NodeListOf<HTMLElement>`: the `nodes` argument of [Mermaid.init].
+ * `string | HTMLElement | ArrayLike<HTMLElement>`: the `nodes` argument of [Mermaid.init].
  */
 external interface InitNodes
 
@@ -223,12 +457,3 @@ fun Mermaid.parseOrNull(text: String, options: ParseOptions? = null): Promise<Pa
         // `false` is the only non-object the union can hold; `== false` compiles to `=== false`.
         if (result.unsafeCast<Boolean?>() == false) null else result.unsafeCast<ParseResult>()
     }
-
-/** True when `value` has an own `str` property, which is what upstream tests for. */
-private val hasStrProperty: (JsAny) -> Boolean = js(
-    """
-    function (value) {
-      return 'str' in Object(value);
-    }
-    """,
-)
