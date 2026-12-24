@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/src/jsMain/resources/static/img/ktjs-mermaid-logo.svg" width="120" alt="ktjs-mermaid"></p>
 
-[`mermaid`](https://www.npmjs.com/package/mermaid) 12.3.0 的 Kotlin/JS wrapper：把 npm 包的公开 API
+[`mermaid`](https://www.npmjs.com/package/mermaid) 13.0.0 的 Kotlin/JS wrapper：把 npm 包的公开 API
 全部写成编译器可检查的 `external` 声明，另外还有演示页、用
 [ktjs-docusaurus](https://github.com/shijianjs/ktjs-docusaurus) 构建的文档站，以及围绕它们的测试与发布
 流水线。
@@ -17,24 +17,24 @@
 
 | 模块 | npm 包 | wrapper 版本 |
 | --- | --- | --- |
-| [ktjs-mermaid](ktjs-mermaid/README.zh-CN.md) | `mermaid` | `12.3.0-kt.1` |
+| [ktjs-mermaid](ktjs-mermaid/README.zh-CN.md) | `mermaid` | `13.0.0-kt.2` |
 
 仓库按 npm 包（或一组共享上游版本与发版节奏的包）划分 Gradle 模块。终端应用打包时本来就会摇树，
 把相关包合并到一个模块，比每个包各建一个模块更省发布额度和版本噪音。
 
 ## wrapper 覆盖了什么
 
-- 入口对象 `mermaid`：`initialize` / `render` / `parse` / `run` / `detectType` /
-  `registerIconPacks` / `registerExternalDiagrams` / `registerLayoutLoaders`，以及它背后的
-  `MermaidAPI` 单例和返回的 `Diagram`；
-- 这些调用交回的结果类型（`RenderResult`、`ParseResult`、`ParseOptions`、`RunOptions`、
-  `DetailedError`、`UnknownDiagramError`）；
-- 外部图型要实现的那套契约（`DiagramDefinition`、`DiagramDB`、`DiagramRenderer`、
-  `ParserDefinition`）；
-- Iconify 的数据结构与两种图标加载器，以及布局 loader 的契约；
-- `MermaidConfig`，由 mermaid 自己的 `.d.ts` 生成：36 个接口、572 个成员，每个字面量联合都有常量对象。
+- 入口对象 `mermaid`：`prepare` / `render` / `renderSync` / `renderText` / `mount` /
+  `preload` / `parse` / `run` / `detectType` / `supportsFormat` / `initialize` /
+  `setParseErrorHandler` / `registerPlugins` / `registerExternalDiagrams` / `registerLayoutLoaders` /
+  `registerIconPacks`；
+- 这些调用交回的结果与错误类型（`RenderResult`、`TextRenderResult`、`ParseResult`、
+  `MermaidError` 与 `MermaidErrorCode`、`Warning`、`Prepared`、`Mounted`）；
+- 插件契约（`LazyDiagram`、`ExternalDiagram`、`ExtensionPlugin`、`MermaidPlugin`、
+  `LayoutLoader`、`IconLoader`、`IconifyJSON`）；
+- `MermaidConfig`，由 mermaid 自己的 `.d.ts` 生成：45 个声明、591 个成员，每个字面量联合都有常量对象。
 
-刻意没包的（全是 `any` 的主题模块、`Diagram.fromText`、detector 注册表、logger）在
+刻意没包的（插件生命周期内部结构、第一方图型加载表、manifest 与错误构造辅助函数）在
 [coverage.md](docs/development/coverage.md) 里逐条写了理由。
 
 ## 环境要求

@@ -2,12 +2,12 @@
 
 ## 任务一：ktjs-mermaid 的 mermaid wrapper
 
-把 npm 包 [`mermaid@12.3.0`](https://www.npmjs.com/package/mermaid) 的公开 API 完整包装成
+把 npm 包 [`mermaid@13.0.0`](https://www.npmjs.com/package/mermaid) 的公开 API 完整包装成
 Kotlin/JS external 声明。
 
-- 总计：67
+- 总计：87
 - 已完成：63
-- 明确不做：4
+- 明确不做：24
 - 待完成：0
 
 详细清单：[docs/development/coverage.md](docs/development/coverage.md)
@@ -36,10 +36,10 @@ Kotlin/JS external 声明。
 ### 清单
 
 1. ✅ 模板改名（模块 `ktjs-mermaid`、包 `io.github.shijianjs.ktjs.mermaid`、`package.json` 依赖
-   `mermaid@12.3.0`、`wrapper-revisions.properties`、`publishedPrefix`）。
-2. ✅ 配置类型生成器 `scripts/generate-config.py` 与产物 `config/ConfigTypes.kt`（42 声明 / 27 联合）。
-3. ✅ 手写声明 6 个文件（入口、结果类型、图型契约、图标、布局、default 导入）。
-4. ✅ 浏览器测试 21 例全绿（`:ktjs-mermaid:jsBrowserTest`）。
+   `mermaid@13.0.0`、`wrapper-revisions.properties`、`publishedPrefix`）。
+2. ✅ 配置类型生成器 `scripts/generate-config.py` 与产物 `config/ConfigTypes.kt`（45 声明 / 26 联合）。
+3. ✅ 手写声明 6 个文件（入口、结果类型、插件契约、图标、布局、default 导入）。
+4. ✅ 浏览器测试 26 例全绿（`:ktjs-mermaid:jsBrowserTest`）。
 5. ✅ `kotlin-js-store/package-lock.json` 在官方源下重建。
 6. ✅ demo 演示页重写（6 个预置图型、主题选择、状态行）+ Playwright e2e 6 例全绿。
 7. ✅ 文档站页面改写：`intro.md`、`guide/getting-started.md`、`guide/design.md`、`pages/index.mdx`

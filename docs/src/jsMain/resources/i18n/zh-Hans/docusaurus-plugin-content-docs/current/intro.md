@@ -6,9 +6,9 @@ title: 简介
 # 简介
 
 `ktjs-mermaid` 是 [mermaid](https://mermaid.js.org/) 的 Kotlin/JS wrapper。mermaid 把
-`graph TD; A-->B` 这样的文本渲染成 SVG，这个 wrapper 把 npm 包 `mermaid@12.3.0` 的公开 API
-映射成编译器可检查的 `external` 声明：入口对象、渲染与解析结果、图标包与布局注册表，
-它们背后的 `Diagram` 与 `MermaidAPI`，以及整棵 `MermaidConfig`。
+`graph TD; A-->B` 这样的文本渲染成 SVG，这个 wrapper 把 npm 包 `mermaid@13.0.0` 的公开 API
+映射成编译器可检查的 `external` 声明：入口对象、渲染与解析结果、类型化错误与警告、图标包与
+布局 loader、插件注册形状，以及整棵 `MermaidConfig`。
 
 ## 仓库里有什么
 
@@ -37,7 +37,7 @@ title: 简介
 
 ```mermaid
 flowchart TB
-  A["ktjs-mermaid<br/>（声明）"] --> B["mermaid@12<br/>npm 包"]
+  A["ktjs-mermaid<br/>（声明）"] --> B["mermaid@13<br/>npm 包"]
   D["演示页"] --> A
   G["文档站"] --> A
   G --> P["GitHub Pages"]

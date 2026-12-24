@@ -10,31 +10,31 @@ sidebar_position: 3
 
 | 文件 | 内容 |
 | --- | --- |
-| `Mermaid.kt` | 入口接口 `Mermaid`、`mermaid` 访问器、`MermaidAPI`、`Diagram` |
+| `Mermaid.kt` | 入口接口 `Mermaid`、`mermaid` 访问器 |
 | `MermaidDefault.kt` | `@JsModule("mermaid")` 的 default 导入 |
-| `MermaidTypes.kt` | `RunOptions`、`RenderResult`、`ParseOptions`、`ParseResult`、`DetailedError`、`UnknownDiagramError`、`InitNodes`、`parseOrNull` |
-| `DiagramApi.kt` | 图型定义相关契约：`DiagramDB`、`DiagramRenderer`、`ParserDefinition`、`DiagramDefinition`、`ExternalDiagramDefinition`、`DiagramOrientation`，以及 d3 选择集的句柄 |
+| `MermaidTypes.kt` | `RenderOptions`、`RenderResult`、`Prepared`、`Mounted`、`ParseOptions`、`ParseResult`、`RunOptions`、`MountOptions`、`PreloadRequest`、`Warning`、`MermaidError`、`PluginFormat`、`InitNodes`、`parseOrNull` |
+| `DiagramApi.kt` | 注册相关契约：`LazyDiagram`、`ExternalDiagram`、`MermaidPlugin`、`ExtensionPlugin`、`MountContext` |
 | `Icons.kt` | Iconify JSON 结构与两种图标加载器 |
-| `Layouts.kt` | `LayoutAlgorithm`、`LayoutLoaderDefinition`、`RenderOptions`、`LayoutData`、`InternalHelpers` |
+| `Layouts.kt` | `LayoutLoader`、`LayoutEngine`、`LayoutGraph` / `LayoutContext` / `LayoutModel`、`LayoutSupport` |
 | `config/ConfigTypes.kt` | 生成的 `MermaidConfig` 树 |
 
-划分跟着上游的声明文件走：类型待在拥有它的功能旁边，`DiagramRenderer` 不会埋在一份讲入口的文件里。
+划分跟着上游的声明文件走：类型待在拥有它的功能旁边，`LayoutLoader` 不会埋在一份讲入口的文件里。
 ```mermaid
 flowchart TB
-  ENTRY["Mermaid.kt<br/>入口接口、MermaidAPI、Diagram"] --> DEF["MermaidDefault.kt<br/>@JsModule(''mermaid'') 的 default 导入"]
-  ENTRY --> TYPES["MermaidTypes.kt<br/>RunOptions、RenderResult、ParseOptions、DetailedError 等"]
-  ENTRY --> DIAG["DiagramApi.kt<br/>DB、渲染器、解析器定义、d3 句柄"]
+  ENTRY["Mermaid.kt<br/>入口接口"] --> DEF["MermaidDefault.kt<br/>@JsModule(''mermaid'') 的 default 导入"]
+  ENTRY --> TYPES["MermaidTypes.kt<br/>RenderResult、Prepared、MermaidError、选项等"]
+  ENTRY --> DIAG["DiagramApi.kt<br/>注册相关契约"]
   ENTRY --> ICONS["Icons.kt<br/>Iconify JSON + 两种图标加载器"]
-  ENTRY --> LAYOUT["Layouts.kt<br/>布局算法、渲染选项、助手"]
-  ENTRY --> CFG["config/ConfigTypes.kt<br/>生成的 MermaidConfig（36 接口、572 成员）"]
+  ENTRY --> LAYOUT["Layouts.kt<br/>布局 loader 与引擎句柄"]
+  ENTRY --> CFG["config/ConfigTypes.kt<br/>生成的 MermaidConfig（45 个声明）"]
 ```
 
 所以一个页面只碰一个入口对象（`mermaid`）和一份配置记录，其余按上游文件归属分组。
 
 ## 配置树是生成出来的
 
-`MermaidConfig` 有 36 个接口、572 个成员。手抄一份的话，上游一个 minor 版本就能让它失真，所以
-`scripts/generate-config.py` 读 `node_modules/mermaid/dist/config.type.d.ts`，产出
+`MermaidConfig` 在 mermaid 13 里有 45 个声明、数千行。手抄一份的话，上游一个 minor 版本就能让它失真，所以
+`scripts/generate-config.py` 读 `@mermaid-js/core/dist/config/generated/config.type.d.ts`，产出
 `config/ConfigTypes.kt`：
 
 ```bash
@@ -61,17 +61,17 @@ python scripts/generate-config.py    # 重写 ConfigTypes.kt
 
 ## 哪些是不透明的，为什么
 
-有些上游类型描述的是没人会手写的结构，或者是 Kotlin/JS 无法直接建模的 d3 辅助层。它们留成
-`external interface` 句柄，这样函数签名依然诚实：
+有些上游类型描述的是没人会手写的结构，或者是深度插件钩子。它们留成 `external interface` 句柄，
+这样函数签名依然诚实：
 
 | 类型 | 为什么是句柄 |
 | --- | --- |
-| `LayoutData` | 自定义布局收到的图数据，上游描述有数百行，而布局实现只是原样传回去 |
-| `InternalHelpers` | 上游标了 deprecated 且是内部的（"definitions will change without notice"）；`InternalHelpers.helper(name)` 取单个 helper |
-| `SVG`、`SVGGroup`、`HTML` | d3 选择集，kotlin-wrappers 不建模 d3 |
-| `StyleClasses` | 上游是 `Map<string, DiagramStyleClassDef>`，而 kotlin-wrappers 的 `JsMap` 把键约束成 `JsAny?`，Kotlin 的 `String` 键满足不了；用 `StyleClasses.styleClass(id)` 读单个条目 |
+| `LayoutGraph`、`LayoutContext`、`LayoutModel` | 布局从 mermaid 收到图数据、返回布局模型；上游结构数百行，没有人手写 |
+| `MountContext`、`Diagnostic` | mermaid 产生、交给扩展或错误处理器 |
+| `Warning.range` / `related` | 不透明源码区间 |
+| `ExternalDiagram` / `ExtensionPlugin` 的插件对象 | `DiagramPlugin` / `ExtensionPlugin` 的生命周期钩子是 `JsAny`；wrapper 把 lazy diagram 的注册形状类型化，已构造好的 JS 插件对象通过工厂传入 |
 
-## 两个值得记下来的上游坑
+## 三个值得记下来的上游坑
 
 - **default 导出。** mermaid 入口只有一个 `default` 导出。给模块命名空间写 `external object`
   会编译成**具名**导入（`import { MermaidModule } from "mermaid"`），webpack 在打包时直接报错；
@@ -79,12 +79,15 @@ python scripts/generate-config.py    # 重写 ConfigTypes.kt
 - **容器不能和图共用 id。** `mermaid.render(id, text, container)` 会用 `id` 在文档里找它的 svg。
   如果传入的容器本身已经带着这个 id，mermaid 量到的就是容器而不是 svg，渲染会死在
   `svg.node(...)?.getBBox is not a function`。
+- **v13 去掉了 `mermaidAPI`、`Diagram` 与 `defaultConfig`。** 配置通过 `prepare(...).config` 读回；
+  `bindFunctions` 只在已注册扩展带 `afterMount` 钩子时才有；v13 移除的配置键（`look`、`themeCSS`、
+  `htmlLabels` 等）会被解析器丢弃并给出警告。
 
 ## 测试
 
 模块的测试跑在 Chromium 里，因为一张图只有被量过、排过版才算真的画出来。每个用例都真的调用库：
-渲染进容器并把结果插进 DOM、解析合法与非法文本、检测图型、在 `initialize` 之后读回配置、
-覆盖字面量联合、通过 `mermaidAPI` 拿到 `Diagram`。字面量常量逐条对照上游字符串，所以重新生成的
-配置文件不会悄悄漂移。
+渲染进容器并把结果插进 DOM、解析合法与非法文本、检测图型、通过 `prepare` 读回配置、`prepare` 后用
+`renderSync` 同步绘制、`mount` 并更新、覆盖字面量联合、并检查类型化的 `MermaidError.code`。
+字面量常量逐条对照上游字符串，所以重新生成的配置文件不会悄悄漂移。
 
 公开面的覆盖情况、以及哪些是刻意不包的，都记在 [coverage.md](https://github.com/shijianjs/ktjs-mermaid/blob/main/docs/development/coverage.md)。

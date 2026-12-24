@@ -5,11 +5,11 @@
 
 ## 1. 配置树由生成器产出，不在产物里手改
 
-`MermaidConfig` 有 36 个接口、572 个成员，且随上游 minor 版本持续增删。手抄会在下一次升级时失真，而且
+`MermaidConfig` 有 45 个声明、数千行，且随上游 minor 版本持续增删。手抄会在下一次升级时失真，而且
 「少了一个字段」不会报错，只会在运行时被 mermaid 忽略。
 
-- 选择：`scripts/generate-config.py` 读 `mermaid/dist/config.type.d.ts` 生成 `config/ConfigTypes.kt`，
-  产出的字面量联合同时给出 `X(String)` 工厂与 `X` 常量对象。
+- 选择：`scripts/generate-config.py` 读 `@mermaid-js/core/dist/config/generated/config.type.d.ts` 生成
+  `config/ConfigTypes.kt`，产出的字面量联合同时给出 `X(String)` 工厂与 `X` 常量对象。
 - 代价：生成器不是通用 TS 解析器，遇到不认识的结构直接失败。要支持新写法就扩展脚本（`flatten_unions`、
   `inherited_members`、`new_union` 都是这么加出来的），不要在生成文件里手改。
 - 验证：字面量常量在 `ConfigTypesTest` 里逐条对照上游字符串。
@@ -45,12 +45,11 @@ mermaid 量到的是 HTML 容器，渲染死在 `svg.node(...)?.getBBox is not a
 
 ## 5. 不透明类型的边界
 
-`LayoutData`、`InternalHelpers`、`SVG` / `SVGGroup` / `HTML`、`StyleClasses` 用不透明 `external interface`
-句柄，只提供最小读取入口（`InternalHelpers.helper(name)`、`StyleClasses.styleClass(id)`）。
+`LayoutGraph` / `LayoutContext` / `LayoutModel`、`MountContext`、`Diagnostic`、`Warning.range`，以及
+`DiagramPlugin` / `ExtensionPlugin` 的插件对象，都用不透明 `external interface` 或 `JsAny` 句柄。
 
-- 理由：前四者是 d3 selection 或上游内部管线结构，消费方只透传不构造；`StyleClasses` 上游是
-  `Map<string, DiagramStyleClassDef>`，而 kotlin-wrappers 的 `JsMap` 类型参数上界是 `JsAny?`，`String` 键
-  表达不了。
+- 理由：v13 的布局模型与插件生命周期钩子是数百行的内部结构，消费方只透传或返回，不手写；插件对象
+  以工厂接受已经构造好的 JS 对象，wrapper 只把 lazy diagram 的注册形状类型化。
 - 代价：这些位置的成员访问需要调用方自己的 `unsafeCast`。收紧顺序：先看上游是否给了结构化声明，再看
   kotlin-wrappers 是否已有可复用类型，最后才考虑自建。
 
@@ -61,16 +60,14 @@ mermaid 渲染要量 DOM（`getBBox`），Node 下没有 DOM。`:ktjs-mermaid:js
 
 - 代价：本地验证必须能下载 Chromium（本机用 `PLAYWRIGHT_DOWNLOAD_HOST` 走 npmmirror，CI 走官方源）。
 
-## 7. 文档站依赖两个「看起来可删」的配置
+## 7. 文档站依赖一个「看起来可删」的配置
 
 - `package.json` 的 `browserslist`：没有它 Babel 按 ES5 处理，`@docusaurus/theme-mermaid` 里
   `__DOCUSAURUS_MERMAID_LAYOUT_ELK_ENABLED__` 守卫不再是死代码，webpack 去解析故意没装的可选 peer
   `@mermaid-js/layout-elk`，`docusaurusBuild` 直接失败。
-- `Config.kt` 的 `clientModules` 里 `../../node_modules/d3-transition` 副作用导入：`d3` 声明
-  `sideEffects: false`，webpack 会把 `transition()` 摇掉，流程图节点 tooltip 抛
-  `tooltipElem.transition is not a function`。
 
-两条都写了注释说明原因，清理「多余配置」时不要动。
+（mermaid 12 时还需要在 `clientModules` 里副作用导入 `d3-transition`；13 改用自带 SVG writer，不再依赖 d3，
+这条已删除。）清理配置时保留 `browserslist`，不要动。
 
 ## 8. 锁文件只在官方源下刷新
 

@@ -15,7 +15,7 @@ sidebar_position: 2
 
 ```kotlin
 dependencies {
-    implementation("io.github.shijianjs:ktjs-mermaid:12.3.0-kt.1")
+    implementation("io.github.shijianjs:ktjs-mermaid:13.0.0-kt.2")
 }
 ```
 
@@ -42,14 +42,14 @@ val host = document.createElement("div")
 document.body.append(host)
 mermaid.render("graph-1", "graph TD; A-->B", host).then { result ->
     host.innerHTML = HtmlSource(result.svg)
-    // 3. 绑定渲染期间注册的监听器（tooltip、链接点击等）。
-    result.bindFunctions?.invoke(host)
+    // 3. 执行已注册扩展的 post-mount 钩子（只有扩展声明了钩子时才存在）。
+    result.bindFunctions?.invoke(host, null)
     println(result.diagramType) // "flowchart-v2"
 }
 ```
 
-`render` 返回 `RenderResult`：SVG 文本、检测到的图型、绑定函数。插入 DOM 这一步由你完成 ——
-wrapper 除了传入的测量容器之外不碰你的页面。
+`render` 返回 `RenderResult`：SVG 文本、检测到的图型、尺寸与警告，以及（仅当已注册扩展带
+`afterMount` 钩子时的）绑定函数。插入 DOM 这一步由你完成 —— wrapper 除了传入的测量容器之外不碰你的页面。
 
 ## 只解析不渲染
 
@@ -78,7 +78,7 @@ mermaid.run(unsafeJso { querySelector = ".mermaid" })
 
 ## 配置
 
-`MermaidConfig` 是上游完整的配置树，由 mermaid 自己的 `.d.ts` 生成：各图型的配置块
+`MermaidConfig` 是上游完整的配置树，由 `@mermaid-js/core` 自己的 schema 声明生成：各图型的配置块
 （`flowchart`、`sequence`、`gantt` 等）、带常量对象的字面量联合（`MermaidConfigThemes.dark`、
 `MermaidConfigSecurityLevels.loose`）、CSS 长度（`StringOrDouble("12px")`）。用 `unsafeJso` 构造：
 
@@ -86,10 +86,9 @@ mermaid.run(unsafeJso { querySelector = ".mermaid" })
 mermaid.initialize(
     unsafeJso<MermaidConfig> {
         theme = MermaidConfigThemes.dark
-        look = MermaidConfigLook("handDrawn")
+        lineHops = MermaidConfigLineHops("arc")
         flowchart = unsafeJso {
-            htmlLabels = false
-            curve = FlowchartDiagramConfigCurves.linear
+            curve = MermaidConfigCurves.linear
             nodeSpacing = 30.0
         }
     },

@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/src/jsMain/resources/static/img/ktjs-mermaid-logo.svg" width="120" alt="ktjs-mermaid"></p>
 
-A Kotlin/JS wrapper for [`mermaid`](https://www.npmjs.com/package/mermaid) 12.3.0: the whole public
+A Kotlin/JS wrapper for [`mermaid`](https://www.npmjs.com/package/mermaid) 13.0.0: the whole public
 API of the npm package as compiler-checked `external` declarations, plus a demo page, a documentation
 site built with [ktjs-docusaurus](https://github.com/shijianjs/ktjs-docusaurus), and the tests and
 release pipeline around them.
@@ -17,7 +17,7 @@ release pipeline around them.
 
 | Module | npm package | Wrapper version |
 | --- | --- | --- |
-| [ktjs-mermaid](ktjs-mermaid/README.md) | `mermaid` | `12.3.0-kt.1` |
+| [ktjs-mermaid](ktjs-mermaid/README.md) | `mermaid` | `13.0.0-kt.2` |
 
 The repository keeps one Gradle module per npm package, or per group of packages that share an
 upstream version and release cadence. Tree shaking removes unused declarations from the final
@@ -26,19 +26,19 @@ package.
 
 ## What the wrapper covers
 
-- the entry object (`mermaid`) with `initialize` / `render` / `parse` / `run` / `detectType` /
-  `registerIconPacks` / `registerExternalDiagrams` / `registerLayoutLoaders`, the `MermaidAPI`
-  singleton behind it and the `Diagram` type it returns;
-- the result types those calls hand back (`RenderResult`, `ParseResult`, `ParseOptions`,
-  `RunOptions`, `DetailedError`, `UnknownDiagramError`);
-- the diagram-definition contracts an external diagram implements (`DiagramDefinition`,
-  `DiagramDB`, `DiagramRenderer`, `ParserDefinition`);
-- the Iconify shapes and both icon-loader kinds, plus the layout-loader contract;
-- `MermaidConfig`, generated from mermaid's own `.d.ts`: 36 interfaces, 572 members, constants for
+- the entry object (`mermaid`) with `prepare` / `render` / `renderSync` / `renderText` / `mount` /
+  `preload` / `parse` / `run` / `detectType` / `supportsFormat` / `initialize` /
+  `setParseErrorHandler` / `registerPlugins` / `registerExternalDiagrams` / `registerLayoutLoaders` /
+  `registerIconPacks`;
+- the result and error types those calls hand back (`RenderResult`, `TextRenderResult`,
+  `ParseResult`, `MermaidError` with `MermaidErrorCode`, `Warning`, `Prepared`, `Mounted`);
+- the plugin contracts (`LazyDiagram`, `ExternalDiagram`, `ExtensionPlugin`, `MermaidPlugin`,
+  `LayoutLoader`, `IconLoader`, `IconifyJSON`);
+- `MermaidConfig`, generated from mermaid's own `.d.ts`: 45 declarations, 591 members, constants for
   every string-literal union.
 
-What is deliberately not wrapped — the all-`any` themes module, `Diagram.fromText`, the detector
-registry, the logger — is listed with reasons in
+What is deliberately not wrapped — the plugin lifecycle internals, the first-party diagram loader
+table, the manifest/error-construction helpers — is listed with reasons in
 [coverage.md](docs/development/coverage.md).
 
 ## Requirements
