@@ -26,8 +26,12 @@ import web.cssom.LineStyle
 import web.cssom.Overflow
 import web.cssom.Padding
 import web.cssom.Position
+import web.cssom.absolute
+import web.cssom.hidden
+import web.cssom.monospace
 import web.cssom.pct
 import web.cssom.px
+import web.cssom.solid
 import web.dom.clickEvent
 import web.dom.document
 import web.events.EventHandler
