@@ -68,11 +68,12 @@ class DemoPageTest {
     fun `the theme selector re-renders the diagram`(page: Page) {
         openPlayground(page)
 
-        val select = page.locator("mermaid-playground-page select").first()
-        select.selectOption("dark")
+        val select = page.getByTestId("theme-select")
+        select.click()
+        page.locator("vaadin-select-item", Page.LocatorOptions().setHasText("dark")).click()
         page.waitForSelector("[data-canvas] svg")
 
-        assertTrue(select.inputValue() == "dark", "the picker holds the chosen theme")
+        assertEquals("dark", select.evaluate("element => element.value"))
         assertTrue(page.locator("[data-canvas] svg").first().isVisible(), "the diagram survives the re-render")
     }
 

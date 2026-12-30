@@ -14,6 +14,8 @@ class DemoOptions : OptionsFactory {
         PlaywrightAssertions.setDefaultAssertionTimeout(7_000.0)
         return Options()
             .setBaseUrl(DemoServer.baseUrl)
+            // `dataTestAttr` from the demo kit writes `data-test`; getByTestId reads this attribute.
+            .setTestIdAttribute("data-test")
             .setTrace(Options.Trace.RETAIN_ON_FAILURE)
             .setOutputDir(Path.of(System.getProperty("e2e.output", "build/e2e-results")))
             .setContextOptions(

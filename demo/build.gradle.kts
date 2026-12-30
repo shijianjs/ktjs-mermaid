@@ -134,8 +134,9 @@ tasks.register<Test>("e2eTest") {
     useJUnitPlatform()
     dependsOn("jsBrowserDistribution")
     // The Chromium is installed for the Kotlin/JS browser tests of the wrapper module, and this suite
-    // reuses it. A derived project points this at its own first published module.
-    dependsOn(":ktjs-mermaid:kotlinInstallPlaywrightBrowsers")
+    // reuses it. The browser test DSL names the task after the browser it was configured with
+    // (`chromium()` → `kotlinInstallPlaywrightChromium`).
+    dependsOn(":ktjs-mermaid:kotlinInstallPlaywrightChromium")
 
     testClassesDirs = jvmE2eCompilation.output.classesDirs
     classpath = files(jvmE2eCompilation.output.allOutputs, jvmE2eCompilation.runtimeDependencyFiles)

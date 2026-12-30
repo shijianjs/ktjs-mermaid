@@ -1,11 +1,17 @@
 package demo.page.playground
 
-import io.github.shijianjs.ktjs.demo.page.DemoPage
-import io.github.shijianjs.ktjs.demo.page.Row
-import io.github.shijianjs.ktjs.demo.page.SectionBlock
-import io.github.shijianjs.ktjs.demo.style.Palette
+import demo.dataEditorAttr
 import io.github.shijianjs.ktjs.demo.marker.dataCanvasAttr
 import io.github.shijianjs.ktjs.demo.marker.dataStatusAttr
+import io.github.shijianjs.ktjs.demo.marker.dataTestAttr
+import io.github.shijianjs.ktjs.demo.page.DemoPage
+import io.github.shijianjs.ktjs.demo.page.SectionBlock
+import io.github.shijianjs.ktjs.demo.style.Palette
+import io.github.shijianjs.ktjs.dom.css.cssSheet
+import io.github.shijianjs.ktjs.dom.css.dsl.className
+import io.github.shijianjs.ktjs.dom.css.dsl.descendant
+import io.github.shijianjs.ktjs.dom.css.dsl.invoke
+import io.github.shijianjs.ktjs.dom.css.dsl.tag
 import io.github.shijianjs.ktjs.dom.element.inlineStyle
 import io.github.shijianjs.ktjs.dom.element.invoke
 import io.github.shijianjs.ktjs.dom.element.unaryPlus
@@ -18,33 +24,73 @@ import io.github.shijianjs.ktjs.mermaid.mermaid
 import io.github.shijianjs.ktjs.mermaid.parseOrNull
 import io.github.shijianjs.ktjs.vaadin.VaadinTagName
 import io.github.shijianjs.ktjs.vaadin.button.ButtonElement
+import io.github.shijianjs.ktjs.vaadin.horizontallayout.HorizontalLayoutElement
+import io.github.shijianjs.ktjs.vaadin.horizontallayout.HorizontalLayoutVariants
+import io.github.shijianjs.ktjs.vaadin.select.SelectElement
+import io.github.shijianjs.ktjs.vaadin.select.SelectEvents
+import io.github.shijianjs.ktjs.vaadin.select.SelectItemData
+import io.github.shijianjs.ktjs.vaadin.splitlayout.SplitLayoutElement
+import io.github.shijianjs.ktjs.vaadin.themablemixin.addTheme
+import io.github.shijianjs.ktjs.vaadin.verticallayout.VerticalLayoutElement
+import io.github.shijianjs.ktjs.vaadin.verticallayout.VerticalLayoutVariants
 import js.objects.unsafeJso
 import web.animations.requestAnimationFrame
+import web.cssom.AlignItems
 import web.cssom.Border
+import web.cssom.CSSStyleSheet
+import web.cssom.ClassName
+import web.cssom.Display
+import web.cssom.FlexWrap
 import web.cssom.FontFamily
+import web.cssom.JustifyContent
 import web.cssom.LineStyle
 import web.cssom.Overflow
 import web.cssom.Padding
 import web.cssom.Position
 import web.cssom.absolute
+import web.cssom.block
+import web.cssom.center
+import web.cssom.constants.auto
+import web.cssom.flex
 import web.cssom.hidden
+import web.cssom.important
 import web.cssom.monospace
+import web.cssom.number
 import web.cssom.pct
 import web.cssom.px
 import web.cssom.solid
+import web.cssom.vh
+import web.cssom.wrap
+import web.dom.Element
+import web.dom.TagName
 import web.dom.clickEvent
 import web.dom.document
-import web.events.EventHandler
+import web.events.addEventHandler
 import web.events.addHandler
 import web.html.HTMLElement
-import web.html.HTMLSelectElement
 import web.html.HTMLTextAreaElement
 import web.html.HtmlSource
 import web.html.HtmlTagName
-import demo.dataEditorAttr
+
+/** The preview box; its sheet scales the rendered `svg` up to the full width of the pane. */
+private val CANVAS: ClassName = ClassName("playground-canvas")
+
+/** `svg` has no `HtmlTagName` entry, so the type selector names it once here. */
+private val SVG: TagName<Element> = TagName("svg")
+
+private val PLAYGROUND_SHEET: CSSStyleSheet = cssSheet {
+    // mermaid writes `width` / `style="max-width: …px"` on the root svg for a column-sized embed; the
+    // playground is a canvas, so the svg stretches to the pane and keeps its aspect ratio.
+    (className(CANVAS) descendant tag(SVG)) {
+        width = important(100.pct)
+        maxWidth = important(100.pct)
+        height = auto
+        display = Display.block
+    }
+}
 
 /**
- * The playground: an editor, a preset row, a theme selector and a canvas.
+ * The playground: an editor on the left, the preview on the right, split by a draggable divider.
  *
  * Nodes are fields and the renderer is called in place; a language switch only rewrites the labels,
  * so the diagram already on the canvas survives it.
@@ -70,12 +116,18 @@ internal class PlaygroundPage : DemoPage() {
 
     private val canvas: HTMLElement = HtmlTagName.div {
         dataCanvasAttr.value = true
+        classList.add(CANVAS)
         inlineStyle.apply {
-            minHeight = 220.px
+            width = 100.pct
+            flexGrow = number(1.0)
+            minHeight = 0.px
             padding = Padding(16.px, 16.px)
             border = Border(1.px, LineStyle.solid, Palette.border)
             borderRadius = 12.px
-            overflow = Overflow.hidden
+            overflow = auto
+            display = Display.flex
+            alignItems = AlignItems.center
+            justifyContent = JustifyContent.center
         }
     }
 
@@ -87,7 +139,8 @@ internal class PlaygroundPage : DemoPage() {
         value = PRESET_SOURCES.first()
         inlineStyle.apply {
             width = 100.pct
-            minHeight = 160.px
+            flexGrow = number(1.0)
+            minHeight = 240.px
             padding = Padding(12.px, 12.px)
             fontFamily = FontFamily.monospace
             fontSize = 13.px
@@ -96,10 +149,15 @@ internal class PlaygroundPage : DemoPage() {
         }
     }
 
-    private val themeSelect: HTMLSelectElement = HtmlTagName.select {
-        THEMES.forEach { theme ->
-            append(HtmlTagName.option { value = theme; textContent = theme })
-        }
+    private val themeSelect: SelectElement = VaadinTagName.select {
+        dataTestAttr.value = "theme-select"
+        items = THEMES.map { theme ->
+            unsafeJso<SelectItemData> {
+                label = theme
+                value = theme
+            }
+        }.toTypedArray()
+        value = THEMES.first()
     }
 
     private val renderButton: ButtonElement = VaadinTagName.button()
@@ -114,27 +172,72 @@ internal class PlaygroundPage : DemoPage() {
         }
     }
 
+    private val presetRow: HorizontalLayoutElement = VaadinTagName.horizontalLayout {
+        addTheme(HorizontalLayoutVariants.spacing)
+        inlineStyle.apply {
+            width = 100.pct
+            flexWrap = FlexWrap.wrap
+        }
+        append(*presetButtons.toTypedArray())
+    }
+
+    private val controlsRow: HorizontalLayoutElement = VaadinTagName.horizontalLayout {
+        addTheme(HorizontalLayoutVariants.spacing)
+        inlineStyle.apply {
+            width = 100.pct
+            alignItems = AlignItems.center
+            flexWrap = FlexWrap.wrap
+        }
+        append(themeSelect, renderButton)
+    }
+
+    private val editorPane: VerticalLayoutElement = VaadinTagName.verticalLayout {
+        addTheme(VerticalLayoutVariants.spacing, VerticalLayoutVariants.padding)
+        inlineStyle.apply {
+            width = 36.pct
+            minWidth = 0.px
+            height = 100.pct
+            overflow = auto
+        }
+    }
+
+    private val canvasPane: VerticalLayoutElement = VaadinTagName.verticalLayout {
+        addTheme(VerticalLayoutVariants.padding)
+        inlineStyle.apply {
+            width = 64.pct
+            minWidth = 0.px
+            height = 100.pct
+            overflow = Overflow.hidden
+        }
+    }
+
+    private val split: SplitLayoutElement = VaadinTagName.splitLayout {
+        inlineStyle.apply {
+            width = 100.pct
+            height = 70.vh
+            minHeight = 480.px
+        }
+    }
+
     init {
+        addSheet(PLAYGROUND_SHEET)
         playgroundTexts.bind(renderButton) { textContent = it.render }
+        playgroundTexts.bind(themeSelect) { label = it.themeLabel }
         status.textContent = playgroundTexts.current.idle
+
+        editorPane.append(presetRow, controlsRow, editor, status)
+        canvasPane.append(canvas)
+        split.append(editorPane, canvasPane)
 
         val section = SectionBlock.NAME { show() }
         playgroundTexts.bind(section.heading) { textContent = it.editorHeading }
         playgroundTexts.bind(section.hint) { textContent = it.editorHint }
-        val themeLabel = playgroundTexts.bind(HtmlTagName.label()) { textContent = it.themeLabel + ":" }
-        section.body.append(
-            Row.NAME { add(*presetButtons.toTypedArray()) },
-            Row.NAME { add(themeLabel, themeSelect, renderButton) },
-            editor,
-            status,
-            canvas,
-        )
+        section.body.append(split)
 
         body.append(section.root)
 
         renderButton.clickEvent.addHandler { renderNow() }
-        // A native `<select>`: its value is exactly the theme name mermaid takes.
-        themeSelect.onchange = EventHandler {
+        themeSelect.addEventHandler(SelectEvents.valueChanged) {
             applyTheme(themeSelect.value)
             renderNow()
         }
