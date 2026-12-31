@@ -42,13 +42,13 @@ Kotlin/JS external 声明。
 4. ✅ 浏览器测试 26 例全绿（`:ktjs-mermaid:jsBrowserTest`）。
 5. ✅ `kotlin-js-store/package-lock.json` 在官方源下重建。
 6. ✅ demo 演示页重写（6 个预置图型、主题选择、状态行）+ Playwright e2e 6 例全绿。
-7. ✅ 文档站页面改写：`intro.md`、`guide/getting-started.md`、`guide/design.md`、`pages/index.mdx`
+7. ✅ 文档站页面改写：`intro.md`、`user-guide/getting-started.md`、`development/design.md`、`pages/index.mdx`
    及 4 个 `zh-Hans` 译文；侧边栏与 tagline 同步；`:docs:docusaurusBuild` 通过。
 8. ✅ 根 `AGENTS.md` 语义化改写（模板的 Vaadin/Web Component 段落替换为 mermaid 约定与踩坑）。
 9. ✅ 两套 README（根 + 模块，含 `zh-CN`）改写；`dependabot.yml` 的 `upstream` 分组改成 `mermaid`。
 10. ✅ GitHub Pages 源切到 GitHub Actions（`gh api`），`pages.yml` 手动触发。
 11. ✅ GitHub Pages 上线验证：`./gradlew pagesSite` 全量组装通过，`gh workflow run pages.yml`
-    （run 43680216859）构建并部署成功，`/`、`/demo/`、`/api/`、`/guide/getting-started/` 均返回 200。
+    （run 43680216859）构建并部署成功，`/`、`/demo/`、`/api/`、`/user-guide/getting-started/` 均返回 200。
 
 ### 注意事项
 
