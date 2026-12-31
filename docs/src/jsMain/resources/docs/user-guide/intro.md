@@ -34,7 +34,7 @@ The API reference under `/api/` is Dokka output for the published module — the
 ## Where to go next
 
 - [Getting started](getting-started.md) — the coordinate, the three calls that matter, configuration.
-- [Design notes](development/design.md) — how the declarations are organised, what is generated, what stays
+- [Design notes](../development/design.md) — how the declarations are organised, what is generated, what stays
   opaque and why.
 
 ## How the pieces fit together

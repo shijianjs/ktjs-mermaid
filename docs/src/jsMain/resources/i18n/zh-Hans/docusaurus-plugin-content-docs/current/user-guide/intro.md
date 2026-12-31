@@ -32,7 +32,7 @@ title: 简介
 ## 接下来
 
 - [快速开始](getting-started.md) —— Maven 坐标、三个关键调用、配置写法。
-- [设计说明](development/design.md) —— 声明怎么组织、哪些是生成的、哪些故意保持不透明。
+- [设计说明](../development/design.md) —— 声明怎么组织、哪些是生成的、哪些故意保持不透明。
 
 ## 各部分的关系
 
