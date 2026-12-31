@@ -80,11 +80,13 @@ private val SVG: TagName<Element> = TagName("svg")
 
 private val PLAYGROUND_SHEET: CSSStyleSheet = cssSheet {
     // mermaid writes `width` / `style="max-width: …px"` on the root svg for a column-sized embed; the
-    // playground is a canvas, so the svg stretches to the pane and keeps its aspect ratio.
+    // playground is a canvas, so the svg fills the whole canvas box. Its `viewBox` plus the default
+    // `preserveAspectRatio="xMidYMid meet"` scale the drawing to fit both width and height.
     (className(CANVAS) descendant tag(SVG)) {
         width = important(100.pct)
+        height = important(100.pct)
         maxWidth = important(100.pct)
-        height = auto
+        maxHeight = important(100.pct)
         display = Display.block
     }
 }
