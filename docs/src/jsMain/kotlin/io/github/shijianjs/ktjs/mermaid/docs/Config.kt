@@ -115,7 +115,7 @@ fun docusaurusConfig(): Config = unsafeJso {
     // (`themeConfig.mermaid` below).
     //
     // The empty options object is not decoration: the wrapper this site builds against
-    // (`3.10.2-kt.2`) turns `PluginConfig(name)` into a one-element array, and Docusaurus' schema
+    // (`3.10.2-kt.4`) turns `PluginConfig(name)` into a one-element array, and Docusaurus' schema
     // accepts only a bare string or an exactly two-element `[name, options]` tuple — the
     // one-argument form fails at config load with "Bad Docusaurus theme value themes[0]". Once a
     // wrapper carrying the fix is released the bare name is enough again.
